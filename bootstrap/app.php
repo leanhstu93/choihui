@@ -5,6 +5,8 @@ declare(strict_types=1);
 use App\Http\Middleware\EnsurePinUnlocked;
 use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Http\Middleware\EnsureUserRole;
+use App\Http\Middleware\Kids\ConfineToKidMode;
+use App\Http\Middleware\Kids\RequireKidMode;
 use App\Http\Middleware\RememberAppArea;
 use App\Http\Middleware\TouchLastSeen;
 use Illuminate\Foundation\Application;
@@ -20,8 +22,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->alias(['pin' => EnsurePinUnlocked::class, 'role' => EnsureUserRole::class, 'admin' => EnsureUserIsAdmin::class, 'area' => RememberAppArea::class]);
-        $middleware->web(append: [TouchLastSeen::class]);
+        $middleware->alias(['pin' => EnsurePinUnlocked::class, 'role' => EnsureUserRole::class, 'admin' => EnsureUserIsAdmin::class, 'area' => RememberAppArea::class, 'kid' => RequireKidMode::class]);
+        $middleware->web(append: [TouchLastSeen::class, ConfineToKidMode::class]);
         // Chia sẻ file từ app khác (PWA share target) là POST do hệ điều hành gửi, không có token CSRF.
         $middleware->validateCsrfTokens(except: ['gui-file/chia-se']);
     })

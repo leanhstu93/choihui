@@ -2,6 +2,18 @@ import { toBlob } from 'html-to-image';
 import './tasks';
 
 /**
+ * Máy đang ở chế độ trẻ em (document/11-goc-cua-con.md K4): trang cũ trình duyệt giữ trong bộ nhớ
+ * khi bấm Back không qua server, nên tự quay về /be. Trang đăng nhập thì để yên.
+ */
+window.addEventListener('pageshow', () => {
+    const inKidMode = document.cookie.split('; ').includes('kid_mode_on=1');
+
+    if (inKidMode && ! /^\/(be|login|forgot-password|reset-password)(\/|$)/.test(location.pathname)) {
+        location.replace('/be');
+    }
+});
+
+/**
  * Ô nhập tiền: hiển thị 1.000.000 khi gõ, đồng bộ số nguyên (đồng) với Livewire.
  * Dùng qua component Blade <x-money-input>.
  */

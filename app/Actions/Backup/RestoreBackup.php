@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions\Backup;
 
+use App\Actions\Kids\RestoreKids;
 use App\Domain\FamilyCalendar;
 use App\Enums\CalendarType;
 use App\Enums\CashDirection;
@@ -17,6 +18,7 @@ use App\Enums\HuiGroupType;
 use App\Enums\TaskRepeat;
 use App\Enums\WinnerType;
 use App\Exceptions\HuiActionException;
+use App\Exceptions\KidsActionException;
 use App\Models\CashEntry;
 use App\Models\FamilyEvent;
 use App\Models\GoldItem;
@@ -49,16 +51,19 @@ use Illuminate\Validation\Rule;
  * Sổ vàng chỉ bị thay khi file có khóa gold; file cũ không có khóa này thì giữ nguyên
  * (document/06-vang.md V11). Lịch sử tổng tài sản cũng vậy với khóa net_worth
  * (document/07-tong-tai-san.md T8) và sổ sửa chữa với khóa repairs (document/08-sua-chua.md S7), sổ gia đình với khóa family
- * (document/09-gia-dinh.md G12), sổ việc với khóa tasks (document/10-viec-can-lam.md V15).
+ * (document/09-gia-dinh.md G12), sổ việc với khóa tasks (document/10-viec-can-lam.md V15), Góc của con với khóa kids
+ * (document/11-goc-cua-con.md K16).
  *
  * Kiểm tra cả file trước khi xóa gì; lỗi thì dữ liệu cũ giữ nguyên. user_id luôn là người
  * dùng được truyền vào, không bao giờ lấy từ file.
  */
 final class RestoreBackup
 {
+    public function __construct(private readonly RestoreKids $restoreKids) {}
+
     /**
      * @param  array<mixed>  $data
-     * @return array{groups: int, rounds: int, entries: int, gold_items: int, repair_items: int, family_events: int, health_people: int, tasks: int}
+     * @return array{groups: int, rounds: int, entries: int, gold_items: int, repair_items: int, family_events: int, health_people: int, tasks: int, kids: int}
      *
      * @throws HuiActionException khi file không hợp lệ.
      */
@@ -98,12 +103,22 @@ final class RestoreBackup
             $this->validateTasks($tasks);
         }
 
+        $kids = $data['kids'] ?? null;
+
+        if ($kids !== null) {
+            try {
+                $this->restoreKids->validate($kids);
+            } catch (KidsActionException $exception) {
+                throw new HuiActionException('File sao lưu không hợp lệ: '.$exception->getMessage(), previous: $exception);
+            }
+        }
+
         $orphanedPhotos = [];
 
-        $stats = DB::transaction(function () use ($user, $data, $gold, $repairs, $family, $tasks, &$orphanedPhotos): array {
+        $stats = DB::transaction(function () use ($user, $data, $gold, $repairs, $family, $tasks, $kids, &$orphanedPhotos): array {
             $this->deleteExistingData($user);
 
-            $stats = ['groups' => 0, 'rounds' => 0, 'entries' => 0, 'gold_items' => 0, 'repair_items' => 0, 'family_events' => 0, 'health_people' => 0, 'tasks' => 0];
+            $stats = ['groups' => 0, 'rounds' => 0, 'entries' => 0, 'gold_items' => 0, 'repair_items' => 0, 'family_events' => 0, 'health_people' => 0, 'tasks' => 0, 'kids' => 0];
 
             foreach ($data['groups'] as $groupData) {
                 $this->restoreGroup($user, $groupData, $stats);
@@ -126,6 +141,10 @@ final class RestoreBackup
 
             if ($tasks !== null) {
                 $this->restoreTasks($user, $tasks, $stats);
+            }
+
+            if ($kids !== null) {
+                $stats['kids'] = $this->restoreKids->handle($user, $kids);
             }
 
             if (isset($data['net_worth'])) {
@@ -456,7 +475,7 @@ final class RestoreBackup
 
     /**
      * @param  array<string, mixed>  $repairs
-     * @param  array{groups: int, rounds: int, entries: int, gold_items: int, repair_items: int, family_events: int, health_people: int, tasks: int}  $stats
+     * @param  array{groups: int, rounds: int, entries: int, gold_items: int, repair_items: int, family_events: int, health_people: int, tasks: int, kids: int}  $stats
      */
     private function restoreRepairs(User $user, array $repairs, array &$stats): void
     {
@@ -495,7 +514,7 @@ final class RestoreBackup
 
     /**
      * @param  array<string, mixed>  $family
-     * @param  array{groups: int, rounds: int, entries: int, gold_items: int, repair_items: int, family_events: int, health_people: int, tasks: int}  $stats
+     * @param  array{groups: int, rounds: int, entries: int, gold_items: int, repair_items: int, family_events: int, health_people: int, tasks: int, kids: int}  $stats
      */
     private function restoreFamily(User $user, array $family, array &$stats): void
     {
@@ -522,7 +541,7 @@ final class RestoreBackup
 
     /**
      * @param  list<array<string, mixed>>  $tasks
-     * @param  array{groups: int, rounds: int, entries: int, gold_items: int, repair_items: int, family_events: int, health_people: int, tasks: int}  $stats
+     * @param  array{groups: int, rounds: int, entries: int, gold_items: int, repair_items: int, family_events: int, health_people: int, tasks: int, kids: int}  $stats
      */
     private function restoreTasks(User $user, array $tasks, array &$stats): void
     {
@@ -564,7 +583,7 @@ final class RestoreBackup
 
     /**
      * @param  array<string, mixed>  $gold
-     * @param  array{groups: int, rounds: int, entries: int, gold_items: int, repair_items: int, family_events: int, health_people: int, tasks: int}  $stats
+     * @param  array{groups: int, rounds: int, entries: int, gold_items: int, repair_items: int, family_events: int, health_people: int, tasks: int, kids: int}  $stats
      */
     private function restoreGold(User $user, array $gold, array &$stats): void
     {
@@ -593,7 +612,7 @@ final class RestoreBackup
 
     /**
      * @param  array<string, mixed>  $data
-     * @param  array{groups: int, rounds: int, entries: int, gold_items: int, repair_items: int, family_events: int, health_people: int, tasks: int}  $stats
+     * @param  array{groups: int, rounds: int, entries: int, gold_items: int, repair_items: int, family_events: int, health_people: int, tasks: int, kids: int}  $stats
      */
     private function restoreGroup(User $user, array $data, array &$stats): void
     {

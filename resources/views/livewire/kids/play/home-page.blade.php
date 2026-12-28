@@ -1,0 +1,50 @@
+<div class="flex flex-1 flex-col gap-6">
+    <header class="flex items-center justify-between gap-3">
+        <div class="flex min-w-0 items-center gap-3">
+            <span class="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-white text-4xl shadow-sm sm:h-20 sm:w-20 sm:text-5xl" aria-hidden="true">{{ $kid->avatarEmoji() }}</span>
+            <div class="min-w-0">
+                <h1 class="truncate text-2xl font-bold text-sky-900 sm:text-3xl">Chào {{ $kid->nickname }}!</h1>
+                <p class="text-lg text-sky-900">Hôm nay mình làm gì nào?</p>
+            </div>
+        </div>
+        <span class="flex h-14 shrink-0 items-center gap-1.5 rounded-2xl bg-white px-4 text-2xl font-bold text-amber-800 shadow-sm"><span aria-hidden="true">⭐</span>{{ $stars }}<span class="sr-only"> sao</span></span>
+    </header>
+
+    <nav class="grid flex-1 content-center gap-4 md:grid-cols-3" aria-label="Chọn việc">
+        <a href="{{ route('kids.play.practice') }}" class="flex items-center gap-5 rounded-3xl bg-emerald-700 p-6 text-white shadow-lg motion-safe:transition motion-safe:active:scale-95 md:min-h-72 md:flex-col md:justify-center md:text-center">
+            <span class="text-6xl md:text-8xl" aria-hidden="true">✏️</span>
+            <span>
+                <span class="block text-3xl font-bold">Học</span>
+                <span class="mt-1 block text-lg">{{ $hasUnfinishedLesson ? 'Làm tiếp bài đang dở' : '10 câu Toán' }}</span>
+            </span>
+        </a>
+
+        @if ($play->canPlay())
+            <a href="{{ route('kids.play.game') }}" class="flex items-center gap-5 rounded-3xl bg-violet-700 p-6 text-white shadow-lg motion-safe:transition motion-safe:active:scale-95 md:min-h-72 md:flex-col md:justify-center md:text-center">
+                <span class="text-6xl md:text-8xl" aria-hidden="true">🎮</span>
+                <span>
+                    <span class="block text-3xl font-bold">Chơi</span>
+                    <span class="mt-1 block text-lg">Còn {{ $play->remainingMinutes() }} phút</span>
+                </span>
+            </a>
+        @else
+            <div class="flex items-center gap-5 rounded-3xl border-4 border-dashed border-violet-300 bg-white p-6 text-violet-900 md:min-h-72 md:flex-col md:justify-center md:text-center">
+                <span class="text-6xl grayscale md:text-8xl" aria-hidden="true">🎮</span>
+                <span>
+                    <span class="block text-3xl font-bold">Chơi</span>
+                    <span class="mt-1 block text-lg">{{ $play->remainingSeconds <= 0 ? 'Hôm nay hết giờ chơi rồi. Hẹn con ngày mai!' : 'Làm xong 1 bài để chơi nhé' }}</span>
+                </span>
+            </div>
+        @endif
+
+        <a href="{{ route('kids.play.rewards') }}" class="flex items-center gap-5 rounded-3xl bg-orange-700 p-6 text-white shadow-lg motion-safe:transition motion-safe:active:scale-95 md:min-h-72 md:flex-col md:justify-center md:text-center">
+            <span class="text-6xl md:text-8xl" aria-hidden="true">🎁</span>
+            <span>
+                <span class="block text-3xl font-bold">Đổi quà</span>
+                <span class="mt-1 block text-lg">Con có {{ $stars }} sao</span>
+            </span>
+        </a>
+    </nav>
+
+    <a href="{{ route('kids.play.exit') }}" class="flex h-14 items-center self-center rounded-2xl px-6 text-base font-medium text-sky-900 underline-offset-4 hover:underline">🔒 Dành cho bố mẹ</a>
+</div>

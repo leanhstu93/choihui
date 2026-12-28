@@ -1,0 +1,214 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Actions\Kids;
+
+use App\Domain\Kids\LessonPlanner;
+use App\Domain\Kids\Question;
+use App\Enums\Kids\KidRequestStatus;
+use App\Enums\Kids\KidSkill;
+use App\Enums\Kids\KidStarKind;
+use App\Exceptions\KidsActionException;
+use App\Models\Kids\KidPlayDay;
+use App\Models\Kids\KidPracticeQuestion;
+use App\Models\Kids\KidPracticeSession;
+use App\Models\Kids\KidProfile;
+use App\Models\Kids\KidReviewItem;
+use App\Models\Kids\KidReward;
+use App\Models\Kids\KidRewardRequest;
+use App\Models\Kids\KidSkillSetting;
+use App\Models\Kids\KidStarEntry;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
+use InvalidArgumentException;
+
+/**
+ * Khôi phục phần "kids" của file sao lưu (document/11-goc-cua-con.md K16). Gọi validate() trước khi
+ * xóa bất cứ thứ gì, rồi handle() trong transaction của RestoreBackup.
+ */
+final class RestoreKids
+{
+    /**
+     * @throws KidsActionException khi dữ liệu không hợp lệ
+     */
+    public function validate(mixed $kids): void
+    {
+        $dateTime = 'date_format:Y-m-d H:i:s';
+        $validator = Validator::make(['kids' => $kids], [
+            'kids' => ['present', 'array', 'list', 'max:'.KidProfile::MAX_PER_USER],
+            'kids.*.nickname' => ['required', 'string', 'max:30'],
+            'kids.*.grade' => ['required', 'integer', 'min:1', 'max:5'],
+            'kids.*.avatar' => ['required', Rule::in(array_keys(KidProfile::AVATARS))],
+            'kids.*.play_minutes_per_day' => ['required', 'integer', 'min:0', 'max:60'],
+            'kids.*.skills' => ['present', 'array', 'max:'.count(KidSkill::cases())],
+            'kids.*.skills.*.skill' => ['required', Rule::enum(KidSkill::class)],
+            'kids.*.skills.*.enabled' => ['required', 'boolean'],
+            'kids.*.sessions' => ['present', 'array', 'max:20000'],
+            'kids.*.reviews' => ['present', 'array', 'max:20000'],
+            'kids.*.stars' => ['present', 'array', 'max:50000'],
+            'kids.*.rewards' => ['present', 'array', 'max:1000'],
+            'kids.*.rewards.*.title' => ['required', 'string', 'max:60'],
+            'kids.*.rewards.*.icon' => ['required', Rule::in(array_keys(KidReward::ICONS))],
+            'kids.*.rewards.*.cost' => ['required', 'integer', 'min:1', 'max:1000'],
+            'kids.*.rewards.*.hidden' => ['required', 'boolean'],
+            'kids.*.requests' => ['present', 'array', 'max:10000'],
+            'kids.*.play_days' => ['present', 'array', 'max:10000'],
+        ]);
+        $this->failWhenInvalid($validator);
+
+        foreach ($kids as $index => $kid) {
+            $position = 'Hồ sơ bé thứ '.($index + 1).': ';
+
+            // Danh sách dài kiểm từng dòng: luật "kids.*.sessions.*" của Laravel rất chậm khi có hàng nghìn dòng.
+            foreach ($kid['sessions'] as $session) {
+                $this->failWhenInvalid(Validator::make((array) $session, ['started_at' => ['required', $dateTime], 'finished_at' => ['required', $dateTime, 'after_or_equal:started_at'], 'questions' => ['required', 'array', 'list', 'max:'.LessonPlanner::QUESTIONS]]), $position);
+
+                foreach ($session['questions'] as $question) {
+                    $this->validateQuestion($question, $position);
+                }
+            }
+
+            foreach ($kid['reviews'] as $review) {
+                $this->failWhenInvalid(Validator::make((array) $review, ['skill' => ['required', Rule::enum(KidSkill::class)], 'fact_key' => ['required', 'string', 'max:40'], 'stage' => ['required', 'integer', 'min:1', 'max:3'], 'due_on' => ['required', 'date_format:Y-m-d']]), $position);
+                $this->validateKey($review['fact_key'], $position);
+            }
+
+            foreach ($kid['stars'] as $star) {
+                $this->failWhenInvalid(Validator::make((array) $star, ['amount' => ['required', 'integer', 'min:-1000', 'max:1000', 'not_in:0'], 'kind' => ['required', Rule::enum(KidStarKind::class)], 'source_key' => ['required', 'string', 'max:60'], 'note' => ['nullable', 'string', 'max:100'], 'entry_on' => ['required', 'date_format:Y-m-d']]), $position);
+            }
+
+            foreach ($kid['requests'] as $request) {
+                $this->failWhenInvalid(Validator::make((array) $request, ['title' => ['required', 'string', 'max:60'], 'cost' => ['required', 'integer', 'min:1', 'max:1000'], 'status' => ['required', Rule::enum(KidRequestStatus::class)], 'created_at' => ['required', $dateTime], 'decided_at' => ['nullable', $dateTime]]), $position);
+            }
+
+            foreach ($kid['play_days'] as $day) {
+                $this->failWhenInvalid(Validator::make((array) $day, ['played_on' => ['required', 'date_format:Y-m-d'], 'seconds' => ['required', 'integer', 'min:0', 'max:65535']]), $position);
+            }
+
+            if (array_sum(array_column($kid['stars'], 'amount')) < 0) {
+                throw new KidsActionException($position.'tổng số sao bị âm.');
+            }
+
+            foreach (['skills' => 'skill', 'reviews' => 'fact_key', 'stars' => 'source_key', 'play_days' => 'played_on'] as $list => $column) {
+                $values = array_column($kid[$list], $column);
+
+                if (count($values) !== count(array_unique($values))) {
+                    throw new KidsActionException($position.'có dòng bị trùng.');
+                }
+            }
+
+            if (! in_array(true, array_column($kid['skills'], 'enabled'), false)) {
+                throw new KidsActionException($position.'chưa bật dạng toán nào.');
+            }
+        }
+    }
+
+    /**
+     * Thay toàn bộ hồ sơ hiện có bằng dữ liệu trong file.
+     *
+     * @param  list<array<string, mixed>>  $kids
+     * @return int Số hồ sơ đã khôi phục
+     */
+    public function handle(User $user, array $kids): int
+    {
+        return DB::transaction(function () use ($user, $kids): int {
+            KidProfile::query()->withoutGlobalScope(KidProfile::OWNER_SCOPE)->where('user_id', $user->id)->delete();
+
+            foreach ($kids as $kid) {
+                $profile = (new KidProfile)->forceFill(['user_id' => $user->id] + array_intersect_key($kid, array_flip(['nickname', 'grade', 'avatar', 'play_minutes_per_day'])));
+                $profile->save();
+                $owner = ['user_id' => $user->id, 'kid_profile_id' => $profile->id];
+
+                foreach ($kid['skills'] as $row) {
+                    (new KidSkillSetting)->forceFill($owner + array_intersect_key($row, array_flip(['skill', 'enabled'])))->save();
+                }
+
+                foreach ($kid['sessions'] as $row) {
+                    $this->restoreSession($owner, $row);
+                }
+
+                foreach ($kid['reviews'] as $row) {
+                    (new KidReviewItem)->forceFill($owner + array_intersect_key($row, array_flip(['skill', 'fact_key', 'stage', 'due_on'])))->save();
+                }
+
+                foreach ($kid['stars'] as $row) {
+                    (new KidStarEntry)->forceFill($owner + ['note' => $row['note'] ?? null] + array_intersect_key($row, array_flip(['amount', 'kind', 'source_key', 'entry_on'])))->save();
+                }
+
+                foreach ($kid['rewards'] as $row) {
+                    (new KidReward)->forceFill($owner + ['title' => $row['title'], 'icon' => $row['icon'], 'cost' => $row['cost'], 'hidden_at' => $row['hidden'] ? now() : null])->save();
+                }
+
+                foreach ($kid['requests'] as $row) {
+                    (new KidRewardRequest)->forceFill($owner + ['title' => $row['title'], 'cost' => $row['cost'], 'status' => $row['status'], 'created_at' => $row['created_at'], 'decided_at' => $row['decided_at'] ?? null])->save();
+                }
+
+                foreach ($kid['play_days'] as $row) {
+                    (new KidPlayDay)->forceFill($owner + ['played_on' => $row['played_on'], 'seconds' => $row['seconds']])->save();
+                }
+            }
+
+            return count($kids);
+        });
+    }
+
+    /**
+     * @param  array{user_id: int, kid_profile_id: string}  $owner
+     * @param  array{started_at: string, finished_at: string, questions: list<array{string, string, int, string, string|null}>}  $data
+     */
+    private function restoreSession(array $owner, array $data): void
+    {
+        $rows = array_map(fn (array $item): array => [
+            'skill' => $item[0], 'fact_key' => $item[1], 'is_review' => (bool) $item[2], 'first_answer' => $item[3], 'second_answer' => $item[4],
+            'first_correct' => Question::fromKey($item[1])->isCorrect($item[3]),
+        ], $data['questions']);
+
+        $session = (new KidPracticeSession)->forceFill($owner + [
+            'started_at' => $data['started_at'],
+            'finished_at' => $data['finished_at'],
+            'finished_on' => substr($data['finished_at'], 0, 10),
+            'first_try_correct' => count(array_filter(array_column($rows, 'first_correct'))),
+        ]);
+        $session->save();
+
+        foreach ($rows as $index => $row) {
+            (new KidPracticeQuestion)->forceFill($row + [
+                'user_id' => $owner['user_id'], 'kid_practice_session_id' => $session->id, 'position' => $index + 1,
+                'answered_at' => $data['finished_at'], 'created_at' => $data['started_at'],
+            ])->save();
+        }
+    }
+
+    private function validateQuestion(mixed $question, string $position): void
+    {
+        if (! is_array($question) || ! array_is_list($question) || count($question) !== 5
+            || ! is_string($question[0]) || KidSkill::tryFrom($question[0]) === null
+            || ! is_string($question[1]) || mb_strlen($question[1]) > 40
+            || ! in_array($question[2], [0, 1], true)
+            || ! is_string($question[3]) || mb_strlen($question[3]) > 30
+            || ! ($question[4] === null || (is_string($question[4]) && mb_strlen($question[4]) <= 30))) {
+            throw new KidsActionException($position.'có câu hỏi không hợp lệ.');
+        }
+
+        $this->validateKey($question[1], $position);
+    }
+
+    private function validateKey(string $key, string $position): void
+    {
+        try {
+            Question::fromKey($key);
+        } catch (InvalidArgumentException) {
+            throw new KidsActionException($position.'có câu hỏi không hợp lệ.');
+        }
+    }
+
+    private function failWhenInvalid(\Illuminate\Validation\Validator $validator, string $prefix = ''): void
+    {
+        if ($validator->fails()) {
+            throw new KidsActionException($prefix.$validator->errors()->first());
+        }
+    }
+}

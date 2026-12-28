@@ -13,6 +13,12 @@ new class extends Component
     public function refreshTaskBadge(): void {}
 
     /**
+     * Vừa xử lý yêu cầu đổi quà: cập nhật số trên tab "Con" (document/11-goc-cua-con.md BE-08).
+     */
+    #[On('kids-changed')]
+    public function refreshKidsBadge(): void {}
+
+    /**
      * Log the current user out of the application.
      */
     public function logout(Logout $logout): void
@@ -33,15 +39,16 @@ new class extends Component
                 ['area' => \App\Http\Middleware\RememberAppArea::GOLD, 'route' => 'gold.index', 'label' => 'Vàng'],
                 ['area' => \App\Http\Middleware\RememberAppArea::REPAIR, 'route' => 'repairs.index', 'label' => 'Sửa chữa'],
                 ['area' => \App\Http\Middleware\RememberAppArea::FAMILY, 'route' => 'family.index', 'label' => 'Gia đình'],
-                ['area' => \App\Http\Middleware\RememberAppArea::TASKS, 'route' => 'tasks.index', 'label' => 'Việc', 'badge' => app(\App\Queries\TaskAgenda::class)->dueCount(auth()->user(), now()->toImmutable())],
+                ['area' => \App\Http\Middleware\RememberAppArea::TASKS, 'route' => 'tasks.index', 'label' => 'Việc', 'badge' => app(\App\Queries\TaskAgenda::class)->dueCount(auth()->user(), now()->toImmutable()), 'badgeLabel' => 'việc cần làm hôm nay'],
+                ['area' => \App\Http\Middleware\RememberAppArea::KIDS, 'route' => 'kids.index', 'label' => 'Con', 'badge' => app(\App\Queries\Kids\KidResults::class)->pendingRequestCount(), 'badgeLabel' => 'yêu cầu đổi quà đang chờ'],
             ];
         @endphp
-        {{-- Sáu sổ không vừa màn 360px: thanh cuộn ngang, sổ đang mở tự cuộn vào khung. --}}
+        {{-- Bảy sổ không vừa màn 360px: thanh cuộn ngang, sổ đang mở tự cuộn vào khung. --}}
         <nav class="flex min-w-0 overflow-x-auto rounded-lg bg-emerald-800 p-0.5 text-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Chọn sổ"
              x-data x-init="requestAnimationFrame(() => { const tab = $el.querySelector('[aria-current]'); if (tab && tab.offsetLeft + tab.offsetWidth > $el.scrollLeft + $el.clientWidth) { $el.scrollLeft = tab.offsetLeft + tab.offsetWidth - $el.clientWidth + 4 } else if (tab && tab.offsetLeft < $el.scrollLeft) { $el.scrollLeft = tab.offsetLeft - 4 } })">
             @foreach ($tabs as $tab)
                 <a href="{{ route($tab['route']) }}" wire:navigate @if ($area === $tab['area']) aria-current="page" @endif
-                   @class(['shrink-0 whitespace-nowrap rounded-md px-2.5 py-1.5 sm:px-3', 'bg-white text-emerald-800 font-semibold' => $area === $tab['area'], 'text-emerald-50' => $area !== $tab['area']])>{{ $tab['label'] }}@if (($tab['badge'] ?? 0) > 0)<span class="ml-1 inline-flex min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-bold leading-4 text-amber-950" aria-label="{{ $tab['badge'] }} việc cần làm hôm nay">{{ $tab['badge'] > 99 ? '99+' : $tab['badge'] }}</span>@endif</a>
+                   @class(['shrink-0 whitespace-nowrap rounded-md px-2.5 py-1.5 sm:px-3', 'bg-white text-emerald-800 font-semibold' => $area === $tab['area'], 'text-emerald-50' => $area !== $tab['area']])>{{ $tab['label'] }}@if (($tab['badge'] ?? 0) > 0)<span class="ml-1 inline-flex min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-bold leading-4 text-amber-950" aria-label="{{ $tab['badge'] }} {{ $tab['badgeLabel'] }}">{{ $tab['badge'] > 99 ? '99+' : $tab['badge'] }}</span>@endif</a>
             @endforeach
         </nav>
 

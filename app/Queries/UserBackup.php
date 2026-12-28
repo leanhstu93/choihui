@@ -20,6 +20,7 @@ use App\Models\RepairRecord;
 use App\Models\Task;
 use App\Models\TaskStep;
 use App\Models\User;
+use App\Queries\Kids\KidsBackup;
 
 /**
  * Bản sao lưu toàn bộ dữ liệu của một người dùng ra JSON (FR-11). Khôi phục bằng
@@ -32,6 +33,8 @@ final class UserBackup
     public const APP = 'so-hui';
 
     public const VERSION = 1;
+
+    public function __construct(private readonly KidsBackup $kids) {}
 
     /**
      * @return array<string, mixed>
@@ -99,6 +102,7 @@ final class UserBackup
             'repairs' => $this->exportRepairs($user),
             'family' => $this->exportFamily($user),
             'tasks' => $this->exportTasks($user),
+            'kids' => $this->kids->export($user),
         ];
     }
 

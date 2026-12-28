@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\BackupDownloadController;
 use App\Http\Controllers\GoldPhotoController;
 use App\Http\Controllers\HealthPhotoController;
+use App\Http\Controllers\Kids\KidPlayController;
 use App\Http\Controllers\LunarCalendarController;
 use App\Http\Controllers\RepairPhotoController;
 use App\Livewire\Admin\Dashboard as AdminDashboard;
@@ -34,6 +35,17 @@ use App\Livewire\Host\GroupIndex as HostGroupIndex;
 use App\Livewire\Host\GroupShow as HostGroupShow;
 use App\Livewire\Host\ReportPage as HostReportPage;
 use App\Livewire\Host\RoundShow as HostRoundShow;
+use App\Livewire\Kids\KidForm;
+use App\Livewire\Kids\KidIndex;
+use App\Livewire\Kids\KidResultsPage;
+use App\Livewire\Kids\KidRewardsPage;
+use App\Livewire\Kids\KidShow;
+use App\Livewire\Kids\KidSkillsPage;
+use App\Livewire\Kids\Play\ExitPage as KidExitPage;
+use App\Livewire\Kids\Play\GamePage as KidGamePage;
+use App\Livewire\Kids\Play\HomePage as KidHomePage;
+use App\Livewire\Kids\Play\PracticePage as KidPracticePage;
+use App\Livewire\Kids\Play\RewardShop as KidRewardShop;
 use App\Livewire\Members\MemberIndex;
 use App\Livewire\Members\MemberShow;
 use App\Livewire\NetWorth\NetWorthPage;
@@ -72,13 +84,29 @@ Route::controller(LunarCalendarController::class)->name('lunar.')->group(functio
 });
 
 // SEO: sinh theo APP_URL để đổi tên miền không phải sửa file.
-Route::get('robots.txt', fn () => response("User-agent: *\nDisallow: /chu-hui\nDisallow: /dashboard\nDisallow: /tong-tai-san\nDisallow: /vang\nDisallow: /sua-chua\nDisallow: /gia-dinh\nDisallow: /viec-can-lam\nDisallow: /quan-tri\nDisallow: /lich/\nSitemap: ".url('sitemap.xml')."\n")
+Route::get('robots.txt', fn () => response("User-agent: *\nDisallow: /chu-hui\nDisallow: /dashboard\nDisallow: /tong-tai-san\nDisallow: /vang\nDisallow: /sua-chua\nDisallow: /gia-dinh\nDisallow: /viec-can-lam\nDisallow: /goc-cua-con\nDisallow: /be\nDisallow: /quan-tri\nDisallow: /lich/\nSitemap: ".url('sitemap.xml')."\n")
     ->header('Content-Type', 'text/plain; charset=UTF-8'))->name('robots');
 Route::view('chinh-sach', 'privacy')->name('privacy');
 Route::get('sitemap.xml', fn () => response()->view('sitemap', ['year' => CarbonImmutable::today()->year])->header('Content-Type', 'application/xml; charset=UTF-8'))->name('sitemap');
 
 Route::middleware('auth')->group(function () {
     Route::get('unlock', UnlockPage::class)->name('unlock');
+
+    // Khu vực của con (document/11-goc-cua-con.md): chỉ mở khi máy ở chế độ trẻ em, không khóa PIN
+    // giữa bài (K6). ConfineToKidMode cho qua đúng các route tên kids.play.*.
+    Route::middleware('kid')->prefix('be')->name('kids.play.')->group(function () {
+        Route::get('/', KidHomePage::class)->name('home');
+        Route::get('hoc', KidPracticePage::class)->name('practice');
+        Route::get('choi', KidGamePage::class)->name('game');
+        Route::get('doi-qua', KidRewardShop::class)->name('rewards');
+        Route::get('thoat', KidExitPage::class)->name('exit');
+
+        Route::controller(KidPlayController::class)->middleware('throttle:120,1')->group(function () {
+            Route::post('tra-loi/{practiceSessionId}', 'answer')->name('answer');
+            Route::post('choi/van-moi', 'startGame')->name('game.start');
+            Route::post('choi/nhip', 'ping')->name('game.ping');
+        });
+    });
 
     Route::middleware('pin')->group(function () {
         Route::get('tong-tai-san', NetWorthPage::class)->middleware(['verified', 'area:tong'])->name('net-worth');
@@ -162,6 +190,17 @@ Route::middleware('auth')->group(function () {
             Route::get('/', TaskBoard::class)->name('index');
             Route::get('tat-ca', TaskBoard::class)->name('all');
             Route::get('da-xong', TaskBoard::class)->name('done');
+        });
+
+        // Góc của con, khu vực bố mẹ (document/11-goc-cua-con.md): chung cho cả hai vai trò.
+        Route::middleware('area:con')->prefix('goc-cua-con')->name('kids.')->group(function () {
+            Route::get('/', KidIndex::class)->name('index');
+            Route::get('them', KidForm::class)->name('create');
+            Route::get('{kidProfile}', KidShow::class)->name('show');
+            Route::get('{kidProfile}/sua', KidForm::class)->name('edit');
+            Route::get('{kidProfile}/dang-toan', KidSkillsPage::class)->name('skills');
+            Route::get('{kidProfile}/ket-qua', KidResultsPage::class)->name('results');
+            Route::get('{kidProfile}/phan-thuong', KidRewardsPage::class)->name('rewards');
         });
 
         Route::get('settings', SettingsPage::class)->name('settings');

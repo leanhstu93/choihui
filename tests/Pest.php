@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 use App\Actions\Groups\CreateGroup;
 use App\Actions\Host\CreateHostGroup;
+use App\Actions\Kids\AnswerQuestion;
+use App\Actions\Kids\StartPractice;
 use App\Models\HuiGroup;
+use App\Models\Kids\KidProfile;
 use App\Models\Member;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -93,4 +96,29 @@ function createHostGroup(array $attributes = []): HuiGroup
     );
 
     return app(CreateHostGroup::class)->handle($attributes, $memberIds);
+}
+
+/**
+ * Làm một lượt luyện của bé: $wrong câu đầu sai lần một rồi đúng lần hai, còn lại đúng ngay.
+ *
+ * @return array<string, mixed> Kết quả của câu cuối
+ */
+function finishKidLesson(KidProfile $kid, int $wrong = 0): array
+{
+    $session = app(StartPractice::class)->handle($kid);
+    $answer = app(AnswerQuestion::class);
+    $result = [];
+
+    foreach ($session->questions()->whereNull('answered_at')->get() as $question) {
+        $right = $question->question()->answer;
+
+        if ($question->position <= $wrong) {
+            $answer->handle($session, $question->position, 1, '9999');
+            $result = $answer->handle($session, $question->position, 2, $right);
+        } else {
+            $result = $answer->handle($session, $question->position, 1, $right);
+        }
+    }
+
+    return $result;
 }
