@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Kids;
 
 use App\Actions\Kids\AnswerQuestion;
 use App\Actions\Kids\SaveKidDrawing;
+use App\Actions\Kids\TakeKidTest;
 use App\Actions\Kids\TrackPlayTime;
 use App\Domain\Kids\MemoryDeck;
 use App\Domain\Kids\PicturePuzzle;
@@ -15,6 +16,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Middleware\Kids\ConfineToKidMode;
 use App\Models\Kids\KidPracticeSession;
 use App\Models\Kids\KidProfile;
+use App\Models\Kids\KidTestAttempt;
 use App\Queries\Kids\KidPlayTime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -44,6 +46,15 @@ class KidPlayController extends Controller
             (int) $data['attempt'] === 1 ? 1 : 2,
             (string) $data['answer'],
         ));
+    }
+
+    public function answerTest(Request $request, string $attemptId, TakeKidTest $takeTest): JsonResponse
+    {
+        $data = $request->validate(['index' => ['required', 'integer', 'min:0', 'max:100'], 'answer' => ['required', 'string', 'max:200']]);
+        /** @var KidTestAttempt $attempt */
+        $attempt = $this->kid($request)->testAttempts()->findOrFail($attemptId);
+
+        return $this->respond(fn (): array => $takeTest->answer($attempt, (int) $data['index'], (string) $data['answer']));
     }
 
     public function startGame(Request $request, TrackPlayTime $trackPlayTime, KidPlayTime $playTime): JsonResponse

@@ -17,6 +17,8 @@ use App\Models\Kids\KidRewardRequest;
 use App\Models\Kids\KidSkillSetting;
 use App\Models\Kids\KidStarEntry;
 use App\Models\Kids\KidTeacherNote;
+use App\Models\Kids\KidTest;
+use App\Models\Kids\KidTestAttempt;
 use App\Models\Kids\KidTimetableDay;
 use App\Models\User;
 
@@ -38,7 +40,8 @@ final class KidsBackup
             ->withoutGlobalScope(KidProfile::OWNER_SCOPE)
             ->where('user_id', $user->id)
             ->with([
-                'skills' => $unscoped, 'reviewItems' => $unscoped, 'starEntries' => $unscoped, 'playDays' => $unscoped, 'rewards' => $unscoped, 'rewardRequests' => $unscoped, 'timetableDays' => $unscoped, 'homework' => $unscoped, 'teacherNotes' => $unscoped, 'pet' => $unscoped, 'books' => $unscoped, 'drawings' => $unscoped,
+                'skills' => $unscoped, 'reviewItems' => $unscoped, 'starEntries' => $unscoped, 'playDays' => $unscoped, 'rewards' => $unscoped, 'rewardRequests' => $unscoped, 'timetableDays' => $unscoped, 'homework' => $unscoped, 'teacherNotes' => $unscoped, 'pet' => $unscoped, 'books' => $unscoped, 'drawings' => $unscoped, 'tests' => $unscoped,
+                'tests.attempts' => fn ($query) => $query->withoutGlobalScope(KidProfile::OWNER_SCOPE)->whereNotNull('finished_at')->orderBy('finished_at')->orderBy('id'),
                 'practiceSessions' => fn ($query) => $query->withoutGlobalScope(KidProfile::OWNER_SCOPE)->whereNotNull('finished_at')->orderBy('finished_at')->orderBy('id'),
                 'practiceSessions.questions' => $unscoped,
             ])
@@ -57,6 +60,10 @@ final class KidsBackup
                 'pet' => $kid->pet === null ? null : ['species' => $kid->pet->species, 'name' => $kid->pet->name, 'meals' => $kid->pet->meals, 'adopted_at' => $kid->pet->adopted_at->format('Y-m-d H:i:s')],
                 'books' => $kid->books->sortBy('id')->map(fn (KidBook $row): array => ['title' => $row->title, 'story_key' => $row->story_key, 'read_on' => $row->read_on?->toDateString(), 'feeling' => $row->feeling])->values()->all(),
                 'drawings' => $kid->drawings->sortBy('id')->map(fn (KidDrawing $row): array => ['client_key' => $row->client_key, 'drawn_on' => $row->drawn_on->toDateString(), 'mood' => $row->mood, 'strokes' => $row->strokes])->values()->all(),
+                'tests' => $kid->tests->sortBy('id')->map(fn (KidTest $test): array => [
+                    'title' => $test->title, 'subject' => $test->subject->value, 'questions' => $test->questions,
+                    'attempts' => $test->attempts->map(fn (KidTestAttempt $row): array => ['only_missed' => $row->only_missed, 'questions' => $row->questions, 'answers' => $row->answers, 'started_at' => $row->started_at->format('Y-m-d H:i:s'), 'finished_at' => $row->finished_at?->format('Y-m-d H:i:s')])->values()->all(),
+                ])->values()->all(),
                 'skills' => $kid->skills->sortBy('id')->map(fn (KidSkillSetting $row): array => ['skill' => $row->skill->value, 'enabled' => $row->enabled])->values()->all(),
                 'sessions' => $kid->practiceSessions->map(fn (KidPracticeSession $session): array => [
                     'started_at' => $session->started_at->format('Y-m-d H:i:s'),

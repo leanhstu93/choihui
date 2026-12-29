@@ -14,13 +14,14 @@ use App\Models\Kids\KidPracticeSession;
 use App\Models\Kids\KidProfile;
 use App\Models\Kids\KidStarEntry;
 use App\Models\Kids\KidTeacherNote;
+use App\Models\Kids\KidTestAttempt;
 use Carbon\CarbonImmutable;
 
 /**
  * Báo cáo một tuần, thứ 2 tới chủ nhật (document/11-goc-cua-con.md mục 10). Chạy nền không có ai đăng
  * nhập nên lọc theo hồ sơ và bỏ global scope.
  *
- * @phpstan-type Report array{kid: KidProfile, days: int, lessons: int, stars: int, skills: list<array{label: string, percent: int, total: int}>, missed: list<string>, homeworkDone: int, homeworkLate: int, books: list<string>, drawings: int, notes: list<KidTeacherNote>}
+ * @phpstan-type Report array{kid: KidProfile, days: int, lessons: int, stars: int, skills: list<array{label: string, percent: int, total: int}>, missed: list<string>, homeworkDone: int, homeworkLate: int, books: list<string>, drawings: int, tests: list<string>, notes: list<KidTeacherNote>}
  */
 final class WeeklyKidReport
 {
@@ -40,7 +41,10 @@ final class WeeklyKidReport
         $books = KidBook::query()->withoutGlobalScope($scope)->where('kid_profile_id', $profile->id)->whereBetween('read_on', $week)->orderBy('read_on')->get();
         $drawings = KidDrawing::query()->withoutGlobalScope($scope)->where('kid_profile_id', $profile->id)->whereBetween('drawn_on', $week)->count();
 
-        if ($sessions->isEmpty() && $notes->isEmpty() && $homeworkDone === 0 && $books->isEmpty() && $drawings === 0) {
+        $tests = KidTestAttempt::query()->withoutGlobalScope($scope)->where('kid_profile_id', $profile->id)->where('only_missed', false)->where('finished_at', '>=', $monday)->where('finished_at', '<', $monday->addDays(7))
+            ->with(['test' => fn ($query) => $query->withoutGlobalScope($scope)])->orderBy('finished_at')->get();
+
+        if ($tests->isEmpty() && $sessions->isEmpty() && $notes->isEmpty() && $homeworkDone === 0 && $books->isEmpty() && $drawings === 0) {
             return null;
         }
 
@@ -64,6 +68,7 @@ final class WeeklyKidReport
             'homeworkLate' => KidHomework::query()->withoutGlobalScope($scope)->where('kid_profile_id', $profile->id)->whereNull('done_at')->where('due_on', '<=', $day->toDateString())->count(),
             'books' => $books->map(fn (KidBook $book): string => $book->title)->values()->all(),
             'drawings' => $drawings,
+            'tests' => $tests->map(fn (KidTestAttempt $attempt): string => "{$attempt->test->title}: {$attempt->mark()} điểm")->values()->all(),
             'notes' => $notes->values()->all(),
         ];
     }

@@ -16,7 +16,8 @@ final class KidPlayTime
         $today = now()->toDateString();
 
         return new PlayStatus(
-            $profile->practiceSessions()->whereDate('finished_on', $today)->exists(),
+            $profile->practiceSessions()->whereDate('finished_on', $today)->exists()
+                || $profile->testAttempts()->where('only_missed', false)->whereDate('finished_at', $today)->exists(),
             $profile->play_minutes_per_day * 60 - (int) $profile->playDays()->whereDate('played_on', $today)->sum('seconds'),
         );
     }

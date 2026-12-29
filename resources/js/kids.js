@@ -71,11 +71,11 @@ const chime = (notes) => {
 
 const findVoice = (language) => window.speechSynthesis?.getVoices().find((voice) => voice.lang.toLowerCase().startsWith(language)) ?? null;
 
-const say = (text, language = 'vi') => {
+const say = (text, language = 'vi', rate = 0.85) => {
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.voice = findVoice(language);
     utterance.lang = language === 'vi' ? 'vi-VN' : 'en-US';
-    utterance.rate = 0.85;
+    utterance.rate = rate;
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(utterance);
 };
@@ -770,6 +770,101 @@ document.addEventListener('alpine:init', () => {
 
             this.busy = false;
             this.error = (await response.json()).message;
+        },
+    }));
+
+    // Làm đề bố mẹ nhập (mục 13): mỗi câu trả lời một lần, server chấm và giải thích ngay.
+    window.Alpine.data('kidTest', ({ questions, answerUrl, language }) => ({
+        questions,
+        index: Math.max(0, questions.findIndex((question) => question.correct === null)),
+        chosen: null,
+        result: null,
+        summary: null,
+        busy: false,
+        reconnecting: false,
+        error: null,
+        voices: { vi: false, en: false },
+
+        init() {
+            watchVoices(() => { this.voices = { vi: findVoice('vi') !== null, en: findVoice('en') !== null }; });
+        },
+
+        destroy() {
+            window.speechSynthesis?.cancel();
+        },
+
+        get question() {
+            return this.questions[this.index];
+        },
+
+        // Đề tiếng Anh vẫn có câu hỏi tiếng Việt: đọc bằng giọng của chính câu đó.
+        get language() {
+            return /[À-ỹ]/.test(this.question.prompt) ? 'vi' : language;
+        },
+
+        get canSpeak() {
+            return this.voices[this.language];
+        },
+
+        // Câu nghe thì giấu chữ tới khi trả lời xong; máy không có giọng đọc thì phải hiện chữ.
+        hidesPrompt() {
+            return this.question.listen && this.canSpeak && this.result === null;
+        },
+
+        listen(rate = 0.85) {
+            say(this.question.prompt.replace(/_+/g, ' ').replace(/^[AB]: /gm, ''), this.language, rate);
+        },
+
+        isPicture(text) {
+            return ! /[\p{L}\d]/u.test(text);
+        },
+
+        async submit(option) {
+            if (this.busy || this.result) {
+                return;
+            }
+
+            this.busy = true;
+            this.error = null;
+            this.chosen = option;
+            const response = await postUntilAnswered(answerUrl, { index: this.index, answer: option }, () => { this.reconnecting = true; });
+            this.reconnecting = false;
+
+            if (needsReload(response)) {
+                location.reload();
+
+                return;
+            }
+
+            const result = await response.json();
+            this.busy = false;
+
+            if (! response.ok) {
+                this.error = result.message;
+
+                return;
+            }
+
+            this.result = result;
+            this.question.correct = result.correct;
+
+            if (readSound()) {
+                chime(result.correct ? [523, 659, 784] : [392, 440]);
+            }
+        },
+
+        next() {
+            window.speechSynthesis?.cancel();
+
+            if (this.result.finished) {
+                this.summary = this.result.finished;
+
+                return;
+            }
+
+            this.result = null;
+            this.chosen = null;
+            this.index++;
         },
     }));
 

@@ -87,7 +87,7 @@ test('another account cannot open or change a profile', function () {
     $reward = KidReward::factory()->for($kid, 'profile')->create();
     $this->actingAs($this->user);
 
-    foreach (['show', 'edit', 'skills', 'results', 'rewards', 'school', 'shelf'] as $route) {
+    foreach (['show', 'edit', 'skills', 'results', 'rewards', 'school', 'shelf', 'tests'] as $route) {
         $this->get(route("kids.{$route}", $kid))->assertNotFound();
     }
 

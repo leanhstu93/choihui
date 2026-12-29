@@ -8,11 +8,13 @@ use App\Domain\Kids\DrawingStrokes;
 use App\Domain\Kids\LessonPlanner;
 use App\Domain\Kids\Question;
 use App\Domain\Kids\StoryShelf;
+use App\Domain\Kids\TestQuestion;
 use App\Enums\Kids\HomeworkReview;
 use App\Enums\Kids\KidNoteKind;
 use App\Enums\Kids\KidRequestStatus;
 use App\Enums\Kids\KidSkill;
 use App\Enums\Kids\KidStarKind;
+use App\Enums\Kids\KidTestSubject;
 use App\Exceptions\KidsActionException;
 use App\Models\Kids\KidBook;
 use App\Models\Kids\KidDrawing;
@@ -29,6 +31,8 @@ use App\Models\Kids\KidRewardRequest;
 use App\Models\Kids\KidSkillSetting;
 use App\Models\Kids\KidStarEntry;
 use App\Models\Kids\KidTeacherNote;
+use App\Models\Kids\KidTest;
+use App\Models\Kids\KidTestAttempt;
 use App\Models\Kids\KidTimetableDay;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -68,6 +72,7 @@ final class RestoreKids
             'kids.*.timetable.*.bring' => ['nullable', 'string', 'max:200'],
             'kids.*.homework' => ['sometimes', 'array', 'max:10000'],
             'kids.*.teacher_notes' => ['sometimes', 'array', 'max:10000'],
+            'kids.*.tests' => ['sometimes', 'array', 'list', 'max:'.KidTest::MAX_PER_KID],
             'kids.*.pet' => ['sometimes', 'nullable', 'array'],
             'kids.*.pet.species' => ['required_with:kids.*.pet', Rule::in(array_keys(KidPet::SPECIES))],
             'kids.*.pet.name' => ['required_with:kids.*.pet', 'string', 'max:30'],
@@ -132,6 +137,16 @@ final class RestoreKids
                 $this->failWhenInvalid(Validator::make((array) $note, ['noted_on' => ['required', 'date_format:Y-m-d'], 'kind' => ['required', Rule::enum(KidNoteKind::class)], 'content' => ['required', 'string', 'max:1000']]), $position);
             }
 
+            foreach ($kid['tests'] ?? [] as $test) {
+                $this->failWhenInvalid(Validator::make((array) $test, ['title' => ['required', 'string', 'max:100'], 'subject' => ['required', Rule::enum(KidTestSubject::class)], 'questions' => ['present', 'array', 'list', 'max:'.KidTest::MAX_QUESTIONS], 'attempts' => ['present', 'array', 'list', 'max:10000']]), $position);
+                $this->validateTestQuestions($test['questions'], $position);
+
+                foreach ($test['attempts'] as $attempt) {
+                    $this->failWhenInvalid(Validator::make((array) $attempt, ['only_missed' => ['required', 'boolean'], 'questions' => ['required', 'array', 'list', 'max:'.KidTest::MAX_QUESTIONS], 'answers' => ['required', 'array', 'list', 'size:'.count((array) ($attempt['questions'] ?? []))], 'answers.*' => ['required', 'string', 'max:200'], 'started_at' => ['required', $dateTime], 'finished_at' => ['required', $dateTime]]), $position);
+                    $this->validateTestQuestions($attempt['questions'], $position);
+                }
+            }
+
             foreach ($kid['drawings'] ?? [] as $drawing) {
                 $this->failWhenInvalid(Validator::make((array) $drawing, ['client_key' => ['required', 'string', 'alpha_dash', 'max:40'], 'drawn_on' => ['required', 'date_format:Y-m-d'], 'mood' => ['required', Rule::in(array_keys(KidDrawing::MOODS))]]), $position);
 
@@ -154,6 +169,22 @@ final class RestoreKids
 
             if (! in_array(true, array_column($kid['skills'], 'enabled'), false)) {
                 throw new KidsActionException($position.'chưa bật dạng bài nào.');
+            }
+        }
+    }
+
+    private function validateTestQuestions(mixed $questions, string $position): void
+    {
+        foreach (is_array($questions) ? $questions : [] as $question) {
+            try {
+                // So lại để file bị sửa tay không đưa được dữ liệu lạ vào đề.
+                $isValid = is_array($question) && TestQuestion::fromArray($question)->toArray() == $question;
+            } catch (InvalidArgumentException) {
+                $isValid = false;
+            }
+
+            if (! $isValid) {
+                throw new KidsActionException($position.'có câu hỏi trong đề không hợp lệ.');
             }
         }
     }
@@ -195,6 +226,17 @@ final class RestoreKids
 
                 foreach ($kid['books'] ?? [] as $row) {
                     (new KidBook)->forceFill($owner + ['title' => $row['title'], 'story_key' => $row['story_key'] ?? null, 'read_on' => $row['read_on'] ?? null, 'feeling' => $row['feeling'] ?? null])->save();
+                }
+
+                foreach ($kid['tests'] ?? [] as $row) {
+                    $test = (new KidTest)->forceFill($owner + ['title' => $row['title'], 'subject' => $row['subject'], 'questions' => $row['questions']]);
+                    $test->save();
+
+                    foreach ($row['attempts'] as $attemptRow) {
+                        $attempt = (new KidTestAttempt)->forceFill($owner + ['kid_test_id' => $test->id] + array_intersect_key($attemptRow, array_flip(['only_missed', 'questions', 'answers', 'started_at', 'finished_at'])));
+                        $attempt->correct = count($attempt->questions) - count($attempt->missed());
+                        $attempt->save();
+                    }
                 }
 
                 foreach ($kid['drawings'] ?? [] as $row) {

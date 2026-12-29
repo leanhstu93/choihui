@@ -19,7 +19,7 @@ class SubjectPage extends KidPage
     {
         $subjects = $this->kid()->subjects();
 
-        if (count($subjects) === 1) {
+        if (count($subjects) === 1 && $this->kid()->tests()->doesntExist()) {
             $this->redirectRoute('kids.play.practice', $subjects[0]->value);
         }
     }
@@ -30,6 +30,7 @@ class SubjectPage extends KidPage
 
         return view('livewire.kids.play.subject-page', [
             'subjects' => $kid->subjects(),
+            'testCount' => $kid->tests()->count(),
             'unfinished' => $kid->practiceSessions()->whereNull('finished_at')->where('started_at', '>=', now()->startOfDay())->get()->map(fn ($session): string => $session->subject->value)->all(),
         ]);
     }

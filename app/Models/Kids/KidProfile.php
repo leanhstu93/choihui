@@ -195,6 +195,22 @@ class KidProfile extends KidModel
         return $this->hasMany(KidDrawing::class);
     }
 
+    /**
+     * @return HasMany<KidTest, $this>
+     */
+    public function tests(): HasMany
+    {
+        return $this->hasMany(KidTest::class);
+    }
+
+    /**
+     * @return HasMany<KidTestAttempt, $this>
+     */
+    public function testAttempts(): HasMany
+    {
+        return $this->hasMany(KidTestAttempt::class);
+    }
+
     public function starBalance(): int
     {
         return (int) $this->starEntries()->sum('amount');
