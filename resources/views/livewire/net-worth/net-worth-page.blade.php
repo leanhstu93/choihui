@@ -1,6 +1,29 @@
 <div class="space-y-4">
     <x-install-app />
 
+    {{-- Hôm nay: ngày dương, ngày âm và những gì tới hạn (mục 5) --}}
+    <section class="overflow-hidden rounded-2xl bg-white shadow-sm" x-data="{ all: false }">
+        <a href="{{ route('lunar.today') }}" class="flex items-center gap-4 border-b border-gray-100 p-4">
+            <span class="w-14 shrink-0 text-center text-5xl font-semibold leading-none text-emerald-700">{{ $today->day }}</span>
+            <span class="min-w-0 flex-1">
+                <span class="block font-semibold">@weekday($today), tháng {{ $today->month }}/{{ $today->year }}</span>
+                <span class="block text-sm text-gray-600">Âm lịch {{ $lunar->lunar->day }}/{{ $lunar->lunar->month }}{{ $lunar->lunar->isLeap ? ' nhuận' : '' }}, ngày {{ $lunar->dayName() }}, năm {{ $lunar->yearName() }}</span>
+            </span>
+            <span class="text-2xl" title="{{ $lunar->moon()[1] }}" aria-hidden="true">{{ $lunar->moon()[0] }}</span>
+        </a>
+        <h2 class="px-4 pt-3 font-semibold">Hôm nay</h2>
+        @if ($todayItems === [])
+            <p class="px-4 pb-4 pt-1 text-sm text-gray-600">Không có gì tới hạn. <a href="{{ route('tasks.index') }}" wire:navigate class="font-medium text-emerald-700">Thêm việc ›</a></p>
+        @else
+            <ul class="divide-y divide-gray-100">
+                @foreach ($todayItems as $item) <li @if ($loop->index >= 5) x-show="all" x-cloak @endif><x-agenda-row :item="$item" :today="$today" /></li> @endforeach
+            </ul>
+            @if (count($todayItems) > 5)
+                <button type="button" x-show="! all" x-on:click="all = true" class="w-full border-t border-gray-100 py-3 text-sm font-medium text-emerald-700">Xem thêm {{ count($todayItems) - 5 }} mục</button>
+            @endif
+        @endif
+    </section>
+
     {{-- Đếm ngược tới Tết Nguyên đán --}}
     <section class="flex items-center gap-4 rounded-2xl bg-gradient-to-br from-red-600 to-rose-700 p-4 text-white shadow-sm">
         <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-white/15 text-3xl" aria-hidden="true">{{ $tet->isTet() ? '🧧' : $tet->icon() }}</div>
@@ -23,6 +46,27 @@
         <p class="text-sm text-emerald-100">Tài sản ròng</p>
         <p class="mt-1 text-3xl font-semibold">@money($net)</p>
         <p class="mt-2 text-sm text-emerald-100">Tài sản @money($assets) · Nợ @money($debts)</p>
+    </section>
+
+    <section class="space-y-2" x-data="{ all: false }">
+        <h2 class="font-semibold">Sắp tới {{ \App\Queries\HomeAgenda::DAYS_AHEAD }} ngày</h2>
+        @if ($upcomingItems === [])
+            <p class="rounded-xl bg-white p-4 text-sm text-gray-600 shadow-sm">Chưa có gì. Hạn đóng hụi, việc cần làm, giỗ, sinh nhật và lịch tái khám sẽ hiện ở đây.</p>
+        @else
+            <ul class="divide-y divide-gray-100 rounded-xl bg-white shadow-sm">
+                @foreach ($upcomingItems as $item)
+                    <li @if ($loop->index >= 5) x-show="all" x-cloak @endif>
+                        @if ($loop->first || ! $item->date->isSameDay($upcomingItems[$loop->index - 1]->date))
+                            <p class="px-4 pt-3 text-sm font-medium text-gray-500">@weekday($item->date), {{ $item->date->format('d/m') }}</p>
+                        @endif
+                        <x-agenda-row :item="$item" :today="$today" />
+                    </li>
+                @endforeach
+            </ul>
+            @if (count($upcomingItems) > 5)
+                <button type="button" x-show="! all" x-on:click="all = true" class="w-full rounded-xl bg-white py-3 text-sm font-medium text-emerald-700 shadow-sm">Xem thêm {{ count($upcomingItems) - 5 }} mục</button>
+            @endif
+        @endif
     </section>
 
     @if ($goldUnpriced > 0)
