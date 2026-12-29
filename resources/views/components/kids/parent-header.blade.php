@@ -21,7 +21,7 @@
             <a href="{{ route('kids.edit', $kid) }}" wire:navigate class="shrink-0 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium">Sửa hồ sơ</a>
         </div>
         <nav class="flex gap-1 overflow-x-auto rounded-xl bg-white p-1 text-center text-sm shadow-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Mục của {{ $kid->nickname }}">
-            @foreach (['kids.show' => 'Tổng quan', 'kids.school' => 'Ở lớp', 'kids.results' => 'Kết quả', 'kids.skills' => 'Dạng bài', 'kids.rewards' => 'Quà & sao'] as $route => $label)
+            @foreach (['kids.show' => 'Tổng quan', 'kids.school' => 'Ở lớp', 'kids.results' => 'Kết quả', 'kids.skills' => 'Dạng bài', 'kids.rewards' => 'Quà & sao', 'kids.shelf' => 'Sách & tranh'] as $route => $label)
                 <a href="{{ route($route, $kid) }}" wire:navigate @if ($attributes->get('current') === $route) aria-current="page" @endif
                    @class(['flex-1 whitespace-nowrap rounded-lg px-2 py-2', 'bg-emerald-700 font-semibold text-white' => $attributes->get('current') === $route, 'text-gray-600 hover:bg-gray-50' => $attributes->get('current') !== $route])>{{ $label }}</a>
             @endforeach

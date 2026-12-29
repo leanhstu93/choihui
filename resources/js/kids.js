@@ -1,5 +1,5 @@
 /**
- * Khu vực của con (/be, document/11-goc-cua-con.md): luyện Toán và game lật thẻ. Đề, đáp án, sao
+ * Khu vực của con (/be, document/11-goc-cua-con.md): luyện bài, trò chơi, đọc truyện, vẽ tranh. Đề, đáp án, sao
  * và giờ chơi đều do server giữ; ở đây chỉ hiển thị và gửi lại khi mất mạng.
  */
 const RETRY_DELAYS = [1000, 2000, 4000, 8000];
@@ -67,10 +67,118 @@ const chime = (notes) => {
     } catch {}
 };
 
-const vietnameseVoice = () => window.speechSynthesis?.getVoices().find((voice) => voice.lang.toLowerCase().startsWith('vi')) ?? null;
+const findVoice = (language) => window.speechSynthesis?.getVoices().find((voice) => voice.lang.toLowerCase().startsWith(language)) ?? null;
+
+const say = (text, language = 'vi') => {
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.voice = findVoice(language);
+    utterance.lang = language === 'vi' ? 'vi-VN' : 'en-US';
+    utterance.rate = 0.85;
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(utterance);
+};
+
+// Danh sách giọng đọc của máy thường tới trễ, nên hỏi lại khi có thay đổi.
+const watchVoices = (callback) => {
+    callback();
+    window.speechSynthesis?.addEventListener?.('voiceschanged', callback);
+};
+
+/**
+ * Phần chung của mọi trò chơi: xin ván mới, gửi nhịp tính giờ, hết giờ thì dừng (K13).
+ */
+const timedGame = ({ startUrl, pingUrl, remaining }) => ({
+    phase: 'setup',
+    remaining,
+    round: 0,
+    moves: 0,
+    busy: false,
+    error: null,
+    timer: null,
+
+    init() {
+        // Ẩn trang thì thôi tính giờ; server cũng chỉ cộng tối đa 15 giây cho mỗi nhịp.
+        this.timer = setInterval(() => {
+            if (this.phase === 'playing' && ! document.hidden) {
+                this.ping();
+            }
+        }, PING_INTERVAL);
+    },
+
+    destroy() {
+        clearInterval(this.timer);
+    },
+
+    async deal(body, onDealt) {
+        if (this.busy) {
+            return;
+        }
+
+        this.busy = true;
+        this.error = null;
+
+        try {
+            const response = await post(startUrl, body);
+
+            if (needsReload(response)) {
+                location.reload();
+
+                return;
+            }
+
+            const result = await response.json();
+
+            if (response.ok) {
+                onDealt(result);
+                this.remaining = result.remaining;
+                this.moves = 0;
+                this.round++;
+                this.phase = 'playing';
+            } else {
+                this.error = result.message;
+            }
+        } catch {
+            this.error = 'Mạng đang chập chờn. Con bấm lại nhé.';
+        } finally {
+            this.busy = false;
+        }
+    },
+
+    async ping() {
+        try {
+            const response = await post(pingUrl, {});
+
+            if (needsReload(response)) {
+                location.reload();
+            } else if (response.ok) {
+                this.remaining = (await response.json()).remaining;
+
+                if (this.remaining <= -OVERTIME_SECONDS && this.phase === 'playing') {
+                    this.phase = 'over';
+                }
+            }
+        } catch {}
+    },
+
+    win() {
+        this.ping();
+        const { round } = this;
+        setTimeout(() => {
+            if (round === this.round && this.phase === 'playing') {
+                this.phase = 'won';
+            }
+        }, 700);
+    },
+
+    ring(notes) {
+        if (readSound()) {
+            chime(notes);
+        }
+    },
+});
 
 document.addEventListener('alpine:init', () => {
-    window.Alpine.data('kidPractice', ({ questions, answerUrl, name }) => ({
+    window.Alpine.data('kidPractice', ({ questions, answerUrl, name, english = false }) => ({
         questions,
         index: Math.max(0, questions.findIndex((question) => question.state !== 'done')),
         input: '',
@@ -84,11 +192,24 @@ document.addEventListener('alpine:init', () => {
         summary: null,
         sound: readSound(),
         canSpeak: false,
+        canSpeakEnglish: false,
+        english,
 
         init() {
-            const detectVoice = () => { this.canSpeak = vietnameseVoice() !== null; };
-            detectVoice();
-            window.speechSynthesis?.addEventListener?.('voiceschanged', detectVoice);
+            watchVoices(() => {
+                this.canSpeak = findVoice('vi') !== null;
+                this.canSpeakEnglish = findVoice('en') !== null;
+            });
+        },
+
+        // Tiếng Anh hỏi bằng hình thì đề chỉ là một emoji, không có chữ cái nào.
+        isPicture() {
+            return this.english && ! /[a-z]/i.test(this.question?.prompt ?? '');
+        },
+
+        // Đang hỏi thì đọc từ trong đề; trả lời xong thì đọc từ trong lời giải "cat = con mèo".
+        englishWord() {
+            return this.feedback ? this.solution.split(' = ')[0] : this.question.prompt;
         },
 
         get question() {
@@ -225,13 +346,8 @@ document.addEventListener('alpine:init', () => {
             return (this.question?.dots ?? '').split(',').filter(Boolean).map(Number);
         },
 
-        speak(text) {
-            const utterance = new SpeechSynthesisUtterance(text);
-            utterance.voice = vietnameseVoice();
-            utterance.lang = 'vi-VN';
-            utterance.rate = 0.85;
-            window.speechSynthesis.cancel();
-            window.speechSynthesis.speak(utterance);
+        speak(text, language = 'vi') {
+            say(text, language);
         },
 
         play(notes) {
@@ -269,82 +385,18 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 
-    window.Alpine.data('kidMemory', ({ startUrl, pingUrl, remaining, pairs }) => ({
-        phase: 'setup',
+    window.Alpine.data('kidMemory', ({ pairs, ...game }) => ({
+        ...timedGame(game),
         mode: 'hinh',
         pairs,
-        remaining,
         cards: [],
         open: [],
-        round: 0,
-        moves: 0,
-        busy: false,
-        error: null,
-        timer: null,
 
-        init() {
-            // Ẩn trang thì thôi tính giờ; server cũng chỉ cộng tối đa 15 giây cho mỗi nhịp.
-            this.timer = setInterval(() => {
-                if (this.phase === 'playing' && ! document.hidden) {
-                    this.ping();
-                }
-            }, PING_INTERVAL);
-        },
-
-        destroy() {
-            clearInterval(this.timer);
-        },
-
-        async start() {
-            if (this.busy) {
-                return;
-            }
-
-            this.busy = true;
-            this.error = null;
-
-            try {
-                const response = await post(startUrl, { pairs: this.pairs, mode: this.mode });
-
-                if (needsReload(response)) {
-                    location.reload();
-
-                    return;
-                }
-
-                const result = await response.json();
-
-                if (response.ok) {
-                    this.cards = result.cards.map((card) => ({ ...card, open: false, matched: false }));
-                    this.remaining = result.remaining;
-                    this.open = [];
-                    this.moves = 0;
-                    this.round++;
-                    this.phase = 'playing';
-                } else {
-                    this.error = result.message;
-                }
-            } catch {
-                this.error = 'Mạng đang chập chờn. Con bấm lại nhé.';
-            } finally {
-                this.busy = false;
-            }
-        },
-
-        async ping() {
-            try {
-                const response = await post(pingUrl, {});
-
-                if (needsReload(response)) {
-                    location.reload();
-                } else if (response.ok) {
-                    this.remaining = (await response.json()).remaining;
-
-                    if (this.remaining <= -OVERTIME_SECONDS && this.phase === 'playing') {
-                        this.phase = 'over';
-                    }
-                }
-            } catch {}
+        start() {
+            return this.deal({ game: 'lat_the', pairs: this.pairs, mode: this.mode }, ({ cards }) => {
+                this.cards = cards.map((card) => ({ ...card, open: false, matched: false }));
+                this.open = [];
+            });
         },
 
         flip(cardIndex) {
@@ -362,20 +414,16 @@ document.addEventListener('alpine:init', () => {
             }
 
             this.moves++;
-            const round = this.round;
+            const { round } = this;
             const [first, second] = this.open.map((openIndex) => this.cards[openIndex]);
 
             if (first.pair === second.pair) {
                 first.matched = second.matched = true;
                 this.open = [];
-
-                if (readSound()) {
-                    chime([523, 784]);
-                }
+                this.ring([523, 784]);
 
                 if (this.cards.every((other) => other.matched)) {
-                    this.ping();
-                    setTimeout(() => { this.phase = 'won'; }, 700);
+                    this.win();
                 }
 
                 return;
@@ -387,6 +435,339 @@ document.addEventListener('alpine:init', () => {
                     this.open = [];
                 }
             }, 1100);
+        },
+    }));
+
+    window.Alpine.data('kidSudoku', ({ blanks, ...game }) => ({
+        ...timedGame(game),
+        blanks,
+        cells: [],
+        given: [],
+        solution: [],
+        selected: null,
+        message: '',
+
+        start() {
+            return this.deal({ game: 'sudoku', blanks: this.blanks }, ({ puzzle, solution }) => {
+                this.cells = puzzle;
+                this.given = puzzle.map((value) => value !== 0);
+                this.solution = solution;
+                this.selected = null;
+                this.message = 'Con chọn một ô trống rồi bấm số nhé.';
+            });
+        },
+
+        pick(cell) {
+            if (! this.given[cell]) {
+                this.selected = cell;
+                this.message = '';
+            }
+        },
+
+        put(value) {
+            if (this.selected === null || this.phase !== 'playing') {
+                this.message = 'Con chọn một ô trống trước nhé.';
+
+                return;
+            }
+
+            this.cells[this.selected] = value;
+
+            if (value !== 0 && this.clashes(this.selected)) {
+                this.message = `Số ${value} bị trùng rồi. Con nhìn lại hàng, cột và khung nhé.`;
+                this.ring([330, 294]);
+
+                return;
+            }
+
+            this.message = '';
+
+            if (this.cells.every((cell, index) => cell === this.solution[index])) {
+                this.ring([523, 659, 784, 1047]);
+                this.win();
+            }
+        },
+
+        // Điền giúp ô đang chọn; chưa chọn hoặc ô đó đã đúng thì điền ô sai / trống đầu tiên.
+        help() {
+            const wrong = (cell) => this.cells[cell] !== this.solution[cell];
+            const cell = this.selected !== null && wrong(this.selected) ? this.selected : this.cells.findIndex((value, index) => wrong(index));
+
+            if (cell === -1) {
+                return;
+            }
+
+            this.selected = cell;
+            this.put(this.solution[cell]);
+            this.message = `Ô này là số ${this.solution[cell]}.`;
+        },
+
+        clashes(cell) {
+            const value = this.cells[cell];
+            const box = (index) => Math.floor(index / 8) * 2 + Math.floor((index % 4) / 2);
+
+            return value !== 0 && this.cells.some((other, index) => index !== cell && other === value
+                && (Math.floor(index / 4) === Math.floor(cell / 4) || index % 4 === cell % 4 || box(index) === box(cell)));
+        },
+
+        cellClass(cell) {
+            if (this.clashes(cell)) {
+                return 'bg-rose-100 text-rose-800';
+            }
+
+            if (this.selected === cell) {
+                return 'bg-amber-200 text-violet-950';
+            }
+
+            return this.given[cell] ? 'bg-violet-100 text-slate-900' : 'bg-white text-violet-800';
+        },
+    }));
+
+    window.Alpine.data('kidPuzzle', ({ sizes, imageBase, ...game }) => ({
+        ...timedGame(game),
+        picture: 'nong_trai',
+        pieces: 6,
+        order: [],
+        selected: null,
+
+        start() {
+            return this.deal({ game: 'ghep_hinh', pieces: this.pieces }, ({ order }) => {
+                this.order = order;
+                this.selected = null;
+            });
+        },
+
+        grid() {
+            return sizes[this.pieces];
+        },
+
+        imageUrl() {
+            return `${imageBase}/${this.picture}.svg`;
+        },
+
+        pieceStyle(piece) {
+            const [columns, rows] = this.grid();
+            const x = (piece % columns) / (columns - 1) * 100;
+            const y = Math.floor(piece / columns) / (rows - 1) * 100;
+
+            return `background-image: url("${this.imageUrl()}"); background-size: ${columns * 100}% ${rows * 100}%; background-position: ${x}% ${y}%`;
+        },
+
+        tap(position) {
+            // Mảnh đã đúng chỗ thì giữ yên.
+            if (this.order[position] === position || this.phase !== 'playing') {
+                return;
+            }
+
+            if (this.selected === null || this.selected === position) {
+                this.selected = this.selected === position ? null : position;
+
+                return;
+            }
+
+            const other = this.selected;
+            [this.order[other], this.order[position]] = [this.order[position], this.order[other]];
+            this.selected = null;
+            this.moves++;
+
+            if (this.order[position] === position || this.order[other] === other) {
+                this.ring([523, 784]);
+            }
+
+            if (this.order.every((piece, index) => piece === index)) {
+                this.win();
+            }
+        },
+    }));
+
+    window.Alpine.data('kidStory', (pages) => ({
+        pages,
+        page: 0,
+        canSpeak: false,
+
+        init() {
+            watchVoices(() => { this.canSpeak = findVoice('vi') !== null; });
+        },
+
+        destroy() {
+            window.speechSynthesis?.cancel();
+        },
+
+        next() {
+            window.speechSynthesis?.cancel();
+            this.page = Math.min(this.page + 1, this.pages.length);
+        },
+
+        back() {
+            window.speechSynthesis?.cancel();
+            this.page = Math.max(0, this.page - 1);
+        },
+
+        read() {
+            say(this.pages[this.page][1]);
+        },
+    }));
+
+    // Bảng vẽ: giữ nét theo khung 1000 × 700, dạng giống DrawingStrokes ở server.
+    window.Alpine.data('kidDrawing', ({ saveUrl, doneUrl, colors, widths, stamps, maxBytes }) => ({
+        phase: 'draw',
+        strokes: [],
+        color: 0,
+        width: widths[1],
+        stamp: null,
+        pointer: null,
+        bytes: 0,
+        busy: false,
+        error: null,
+        clearing: false,
+        key: Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join(''),
+
+        init() {
+            // Lỡ tay bấm Back hay đóng trang khi chưa lưu thì trình duyệt hỏi lại.
+            window.addEventListener('beforeunload', (event) => {
+                if (this.strokes.length > 0 && this.phase !== 'saved') {
+                    event.preventDefault();
+                }
+            });
+        },
+
+        useColor(index) {
+            this.color = index;
+            this.stamp = null;
+        },
+
+        point(event) {
+            const box = this.$refs.canvas.getBoundingClientRect();
+            const clamp = (value, max) => Math.max(0, Math.min(max, Math.round(value)));
+
+            return [clamp((event.clientX - box.left) / box.width * 1000, 1000), clamp((event.clientY - box.top) / box.height * 700, 700)];
+        },
+
+        isFull() {
+            // Chừa chỗ cho nét đang vẽ.
+            if (this.bytes < maxBytes - 500) {
+                return false;
+            }
+
+            this.error = 'Tranh đầy nét rồi. Con bấm "Xong rồi" để cất tranh nhé.';
+
+            return true;
+        },
+
+        begin(event) {
+            if (this.pointer !== null || this.isFull()) {
+                return;
+            }
+
+            const point = this.point(event);
+            this.clearing = false;
+
+            if (this.stamp !== null) {
+                this.strokes.push(['s', this.stamp, ...point]);
+            } else {
+                this.pointer = event.pointerId;
+                this.$refs.canvas.setPointerCapture(event.pointerId);
+                this.strokes.push([this.color, this.width, ...point]);
+            }
+
+            this.bytes += 20;
+            this.drawOne(this.strokes.at(-1));
+        },
+
+        move(event) {
+            if (event.pointerId !== this.pointer) {
+                return;
+            }
+
+            const stroke = this.strokes.at(-1);
+            const [x, y] = this.point(event);
+
+            if (Math.hypot(x - stroke.at(-2), y - stroke.at(-1)) < 6) {
+                return;
+            }
+
+            if (this.isFull()) {
+                this.pointer = null;
+
+                return;
+            }
+
+            stroke.push(x, y);
+            this.bytes += 9;
+            this.drawOne([stroke[0], stroke[1], ...stroke.slice(-4)]);
+        },
+
+        end(event) {
+            if (event.pointerId === this.pointer) {
+                this.pointer = null;
+            }
+        },
+
+        drawOne(stroke) {
+            const context = this.$refs.canvas.getContext('2d');
+
+            if (stroke[0] === 's') {
+                context.font = '90px sans-serif';
+                context.textAlign = 'center';
+                context.textBaseline = 'middle';
+                context.fillStyle = '#000';
+                context.fillText(stamps[stroke[1]], stroke[2], stroke[3]);
+
+                return;
+            }
+
+            context.strokeStyle = colors[stroke[0]];
+            context.lineWidth = stroke[1];
+            context.lineCap = context.lineJoin = 'round';
+            context.beginPath();
+            context.moveTo(stroke[2], stroke[3]);
+
+            for (let index = stroke.length > 4 ? 4 : 2; index < stroke.length; index += 2) {
+                context.lineTo(stroke[index], stroke[index + 1]);
+            }
+
+            context.stroke();
+        },
+
+        redraw() {
+            this.$refs.canvas.getContext('2d').clearRect(0, 0, 1000, 700);
+            this.strokes.forEach((stroke) => this.drawOne(stroke));
+            this.bytes = JSON.stringify(this.strokes).length;
+            this.error = null;
+        },
+
+        undo() {
+            this.strokes.pop();
+            this.redraw();
+        },
+
+        clear() {
+            if (this.clearing) {
+                this.strokes = [];
+                this.redraw();
+            }
+
+            this.clearing = ! this.clearing;
+        },
+
+        async save(mood) {
+            if (this.busy) {
+                return;
+            }
+
+            this.busy = true;
+            this.error = null;
+            const response = await postUntilAnswered(saveUrl, { key: this.key, mood, strokes: this.strokes }, () => { this.error = 'Đang nối lại… Con chờ một chút nhé, tranh vẫn còn đây.'; });
+
+            if (response.ok || needsReload(response)) {
+                this.phase = 'saved';
+                location.assign(doneUrl);
+
+                return;
+            }
+
+            this.busy = false;
+            this.error = (await response.json()).message;
         },
     }));
 });

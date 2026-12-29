@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Hồ sơ một bé (document/11-goc-cua-con.md K3).
@@ -168,6 +169,30 @@ class KidProfile extends KidModel
     public function teacherNotes(): HasMany
     {
         return $this->hasMany(KidTeacherNote::class);
+    }
+
+    /**
+     * @return HasOne<KidPet, $this>
+     */
+    public function pet(): HasOne
+    {
+        return $this->hasOne(KidPet::class);
+    }
+
+    /**
+     * @return HasMany<KidBook, $this>
+     */
+    public function books(): HasMany
+    {
+        return $this->hasMany(KidBook::class);
+    }
+
+    /**
+     * @return HasMany<KidDrawing, $this>
+     */
+    public function drawings(): HasMany
+    {
+        return $this->hasMany(KidDrawing::class);
     }
 
     public function starBalance(): int

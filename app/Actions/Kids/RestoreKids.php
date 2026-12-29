@@ -4,14 +4,19 @@ declare(strict_types=1);
 
 namespace App\Actions\Kids;
 
+use App\Domain\Kids\DrawingStrokes;
 use App\Domain\Kids\LessonPlanner;
 use App\Domain\Kids\Question;
+use App\Domain\Kids\StoryShelf;
 use App\Enums\Kids\KidNoteKind;
 use App\Enums\Kids\KidRequestStatus;
 use App\Enums\Kids\KidSkill;
 use App\Enums\Kids\KidStarKind;
 use App\Exceptions\KidsActionException;
+use App\Models\Kids\KidBook;
+use App\Models\Kids\KidDrawing;
 use App\Models\Kids\KidHomework;
+use App\Models\Kids\KidPet;
 use App\Models\Kids\KidPlayDay;
 use App\Models\Kids\KidPracticeQuestion;
 use App\Models\Kids\KidPracticeSession;
@@ -60,6 +65,17 @@ final class RestoreKids
             'kids.*.timetable.*.bring' => ['nullable', 'string', 'max:200'],
             'kids.*.homework' => ['sometimes', 'array', 'max:10000'],
             'kids.*.teacher_notes' => ['sometimes', 'array', 'max:10000'],
+            'kids.*.pet' => ['sometimes', 'nullable', 'array'],
+            'kids.*.pet.species' => ['required_with:kids.*.pet', Rule::in(array_keys(KidPet::SPECIES))],
+            'kids.*.pet.name' => ['required_with:kids.*.pet', 'string', 'max:30'],
+            'kids.*.pet.meals' => ['required_with:kids.*.pet', 'integer', 'min:0', 'max:1000000'],
+            'kids.*.pet.adopted_at' => ['required_with:kids.*.pet', $dateTime],
+            'kids.*.books' => ['sometimes', 'array', 'max:'.(KidBook::MAX_PER_KID + count(StoryShelf::STORIES))],
+            'kids.*.books.*.title' => ['required', 'string', 'max:100'],
+            'kids.*.books.*.story_key' => ['nullable', Rule::in(array_keys(StoryShelf::STORIES))],
+            'kids.*.books.*.read_on' => ['nullable', 'date_format:Y-m-d'],
+            'kids.*.books.*.feeling' => ['nullable', Rule::in(array_keys(KidBook::FEELINGS))],
+            'kids.*.drawings' => ['sometimes', 'array', 'max:'.KidDrawing::MAX_PER_KID],
             'kids.*.skills' => ['present', 'array', 'max:'.count(KidSkill::cases())],
             'kids.*.skills.*.skill' => ['required', Rule::enum(KidSkill::class)],
             'kids.*.skills.*.enabled' => ['required', 'boolean'],
@@ -113,12 +129,20 @@ final class RestoreKids
                 $this->failWhenInvalid(Validator::make((array) $note, ['noted_on' => ['required', 'date_format:Y-m-d'], 'kind' => ['required', Rule::enum(KidNoteKind::class)], 'content' => ['required', 'string', 'max:1000']]), $position);
             }
 
+            foreach ($kid['drawings'] ?? [] as $drawing) {
+                $this->failWhenInvalid(Validator::make((array) $drawing, ['client_key' => ['required', 'string', 'alpha_dash', 'max:40'], 'drawn_on' => ['required', 'date_format:Y-m-d'], 'mood' => ['required', Rule::in(array_keys(KidDrawing::MOODS))]]), $position);
+
+                if (! DrawingStrokes::isValid($drawing['strokes'] ?? null)) {
+                    throw new KidsActionException($position.'có bức tranh không hợp lệ.');
+                }
+            }
+
             if (array_sum(array_column($kid['stars'], 'amount')) < 0) {
                 throw new KidsActionException($position.'tổng số sao bị âm.');
             }
 
-            foreach (['skills' => 'skill', 'reviews' => 'fact_key', 'stars' => 'source_key', 'play_days' => 'played_on', 'timetable' => 'weekday'] as $list => $column) {
-                $values = array_column($kid[$list] ?? [], $column);
+            foreach (['skills' => 'skill', 'reviews' => 'fact_key', 'stars' => 'source_key', 'play_days' => 'played_on', 'timetable' => 'weekday', 'drawings' => 'client_key', 'books' => 'story_key'] as $list => $column) {
+                $values = array_filter(array_column($kid[$list] ?? [], $column), fn (mixed $value): bool => $value !== null);
 
                 if (count($values) !== count(array_unique($values))) {
                     throw new KidsActionException($position.'có dòng bị trùng.');
@@ -157,6 +181,18 @@ final class RestoreKids
 
                 foreach ($kid['teacher_notes'] ?? [] as $row) {
                     (new KidTeacherNote)->forceFill($owner + ['noted_on' => $row['noted_on'], 'kind' => $row['kind'], 'content' => $row['content']])->save();
+                }
+
+                if (isset($kid['pet'])) {
+                    (new KidPet)->forceFill($owner + array_intersect_key($kid['pet'], array_flip(['species', 'name', 'meals', 'adopted_at'])))->save();
+                }
+
+                foreach ($kid['books'] ?? [] as $row) {
+                    (new KidBook)->forceFill($owner + ['title' => $row['title'], 'story_key' => $row['story_key'] ?? null, 'read_on' => $row['read_on'] ?? null, 'feeling' => $row['feeling'] ?? null])->save();
+                }
+
+                foreach ($kid['drawings'] ?? [] as $row) {
+                    (new KidDrawing)->forceFill($owner + array_intersect_key($row, array_flip(['client_key', 'drawn_on', 'mood', 'strokes'])))->save();
                 }
 
                 foreach ($kid['skills'] as $row) {

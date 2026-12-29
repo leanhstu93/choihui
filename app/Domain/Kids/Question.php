@@ -8,7 +8,7 @@ use InvalidArgumentException;
 
 /**
  * Một câu hỏi, dựng lại được hoàn toàn từ mã của nó (document/11-goc-cua-con.md mục 4):
- * "add:7:5", "sub:12:5", "mul:5:4", "div:20:5", "cmp:312:321", "clock:3:30", "word:2:add:7:5", "tv:l_n:12".
+ * "add:7:5", "sub:12:5", "mul:5:4", "div:20:5", "cmp:312:321", "clock:3:30", "word:2:add:7:5", "tv:l_n:12", "en:en_con_vat:hinh:3".
  */
 final readonly class Question
 {
@@ -72,6 +72,7 @@ final readonly class Question
             'clock' => self::clock($key, self::numbers($key, array_slice($parts, 1))),
             'word' => self::story($key, $parts),
             'tv' => self::vietnamese($key, $parts),
+            'en' => self::english($key, $parts),
             default => throw new InvalidArgumentException("Mã câu hỏi không hợp lệ: {$key}"),
         };
     }
@@ -225,6 +226,20 @@ final readonly class Question
         }
 
         return new self($key, 'choice', $item['prompt'], $item['answer'], VietnameseBank::HINTS[$skill], $item['solution'], $item['choices']);
+    }
+
+    /**
+     * @param  list<string>  $parts
+     */
+    private static function english(string $key, array $parts): self
+    {
+        $item = count($parts) === 4 && ctype_digit($parts[3]) ? EnglishBank::find($parts[1], $parts[2], (int) $parts[3]) : null;
+
+        if ($item === null) {
+            throw new InvalidArgumentException("Mã câu hỏi không hợp lệ: {$key}");
+        }
+
+        return new self($key, 'choice', $item['prompt'], $item['answer'], $item['hint'], $item['solution'], $item['choices']);
     }
 
     /**

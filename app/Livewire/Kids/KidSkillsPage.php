@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\Kids;
 
 use App\Actions\Kids\SetKidSkill;
+use App\Domain\Kids\EnglishBank;
 use App\Domain\Kids\VietnameseBank;
 use App\Enums\Kids\KidSkill;
 use App\Enums\Kids\KidSubject;
@@ -63,6 +64,10 @@ class KidSkillsPage extends ParentPage
      */
     private function previewQuestions(): array
     {
+        if (isset(EnglishBank::WORDS[$this->previewSkill])) {
+            return array_map(fn (array $word): string => "{$word[1]} {$word[0]}: {$word[2]}", EnglishBank::WORDS[$this->previewSkill]);
+        }
+
         $count = count(VietnameseBank::ITEMS[$this->previewSkill] ?? []);
 
         return $count === 0 ? [] : array_map(fn (int $index): string => (string) (VietnameseBank::find($this->previewSkill, $index)['solution'] ?? ''), range(0, $count - 1));

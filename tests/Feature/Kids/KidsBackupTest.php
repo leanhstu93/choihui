@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Actions\Backup\RestoreBackup;
+use App\Actions\Kids\CareForPet;
 use App\Actions\Kids\RequestReward;
 use App\Actions\Kids\TrackPlayTime;
 use App\Exceptions\HuiActionException;
@@ -27,6 +28,12 @@ beforeEach(function () {
     $this->kid->timetableDays()->create(['weekday' => 2, 'morning' => ['Toán'], 'afternoon' => [], 'bring' => 'Màu vẽ']);
     $this->kid->homework()->create(['title' => 'Tập đọc', 'due_on' => '2026-12-29']);
     $this->kid->teacherNotes()->create(['noted_on' => '2026-12-28', 'kind' => 'khen', 'content' => 'Viết đẹp']);
+    app(CareForPet::class)->adopt($this->kid, 'meo', 'Na');
+    app(CareForPet::class)->feed($this->kid);
+    $this->kid->books()->create(['title' => 'Dế Mèn']);
+    $this->kid->books()->create(['title' => 'Đất rừng']);
+    $this->kid->books()->create(['title' => 'Hạt đậu ngủ quên', 'story_key' => 'hat_dau', 'read_on' => '2026-12-28', 'feeling' => 'hay']);
+    $this->kid->drawings()->create(['client_key' => 'k', 'drawn_on' => '2026-12-28', 'mood' => 'vui', 'strokes' => [[0, 8, 1, 1], ['s', 0, 5, 5]]]);
     $this->backup = fn (User $user): array => json_decode((string) json_encode(app(UserBackup::class)->export($user)), true);
 });
 
@@ -56,7 +63,7 @@ test('restoring an older file without kids leaves the profiles alone', function 
 
 test('a file from before the school features can still be restored', function () {
     $backup = ($this->backup)($this->alice);
-    $backup['kids'][0] = array_diff_key($backup['kids'][0], array_flip(['evening_reminder', 'weekly_report', 'school_break_until', 'timetable', 'homework', 'teacher_notes']));
+    $backup['kids'][0] = array_diff_key($backup['kids'][0], array_flip(['evening_reminder', 'weekly_report', 'school_break_until', 'timetable', 'homework', 'teacher_notes', 'pet', 'books', 'drawings']));
 
     app(RestoreBackup::class)->handle($this->alice, $backup);
 
@@ -88,6 +95,15 @@ test('a backup with broken kid data is rejected before anything is deleted', fun
     'review stage' => [function (array &$kid) {
         $kid['reviews'][0]['stage'] = 4;
     }],
+    'drawing with a script' => [function (array &$kid) {
+        $kid['drawings'][0]['strokes'] = [['"><script>', 8, 1, 1]];
+    }],
+    'unknown pet' => [function (array &$kid) {
+        $kid['pet']['species'] = 'ma';
+    }],
+    'unknown story' => [function (array &$kid) {
+        $kid['books'][0]['story_key'] = 'khong_co';
+    }],
     'no skill on' => [function (array &$kid) {
         $kid['skills'] = [];
     }],
@@ -99,7 +115,7 @@ test('a backup with broken kid data is rejected before anything is deleted', fun
 test('deleting the account deletes everything about the kids', function () {
     $this->alice->delete();
 
-    foreach (['kid_timetable_days', 'kid_homework', 'kid_teacher_notes', 'kid_profiles', 'kid_skills', 'kid_practice_sessions', 'kid_practice_questions', 'kid_review_items', 'kid_star_entries', 'kid_rewards', 'kid_reward_requests', 'kid_play_days'] as $table) {
+    foreach (['kid_pets', 'kid_books', 'kid_drawings', 'kid_timetable_days', 'kid_homework', 'kid_teacher_notes', 'kid_profiles', 'kid_skills', 'kid_practice_sessions', 'kid_practice_questions', 'kid_review_items', 'kid_star_entries', 'kid_rewards', 'kid_reward_requests', 'kid_play_days'] as $table) {
         $this->assertDatabaseEmpty($table);
     }
 });

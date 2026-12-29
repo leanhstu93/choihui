@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Kids;
 
 use App\Actions\Kids\AnswerQuestion;
+use App\Actions\Kids\SaveKidDrawing;
 use App\Actions\Kids\TrackPlayTime;
 use App\Domain\Kids\MemoryDeck;
+use App\Domain\Kids\PicturePuzzle;
+use App\Domain\Kids\SudokuMaker;
 use App\Exceptions\KidsActionException;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\Kids\ConfineToKidMode;
@@ -46,20 +49,32 @@ class KidPlayController extends Controller
     public function startGame(Request $request, TrackPlayTime $trackPlayTime, KidPlayTime $playTime): JsonResponse
     {
         $data = $request->validate([
-            'pairs' => ['required', 'integer', Rule::in(MemoryDeck::PAIRS)],
-            'mode' => ['required', 'in:hinh,phep_tinh'],
+            'game' => ['required', 'in:lat_the,sudoku,ghep_hinh'],
+            'pairs' => ['required_if:game,lat_the', 'integer', Rule::in(MemoryDeck::PAIRS)],
+            'mode' => ['required_if:game,lat_the', 'in:hinh,phep_tinh'],
+            'blanks' => ['required_if:game,sudoku', 'integer', Rule::in(SudokuMaker::BLANKS)],
+            'pieces' => ['required_if:game,ghep_hinh', 'integer', Rule::in(array_keys(PicturePuzzle::SIZES))],
         ]);
         $kid = $this->kid($request);
 
         return $this->respond(function () use ($data, $kid, $trackPlayTime, $playTime): array {
             $trackPlayTime->start($kid);
-            $deck = new MemoryDeck(new Randomizer);
+            $random = new Randomizer;
 
-            return [
-                'cards' => $data['mode'] === 'hinh' ? $deck->pictures((int) $data['pairs']) : $deck->calculations((int) $data['pairs'], $kid->enabledSkills()),
-                'remaining' => $playTime->status($kid)->remainingSeconds,
-            ];
+            return ['remaining' => $playTime->status($kid)->remainingSeconds] + match ($data['game']) {
+                'sudoku' => (new SudokuMaker($random))->make((int) $data['blanks']),
+                'ghep_hinh' => ['order' => (new PicturePuzzle($random))->shuffle((int) $data['pieces'])],
+                default => ['cards' => $data['mode'] === 'hinh' ? (new MemoryDeck($random))->pictures((int) $data['pairs']) : (new MemoryDeck($random))->calculations((int) $data['pairs'], $kid->enabledSkills())],
+            };
         });
+    }
+
+    public function saveDrawing(Request $request, SaveKidDrawing $saveDrawing): JsonResponse
+    {
+        $data = $request->validate(['key' => ['required', 'string', 'alpha_dash', 'max:40'], 'mood' => ['required', 'string'], 'strokes' => ['required', 'array']]);
+        $kid = $this->kid($request);
+
+        return $this->respond(fn (): array => ['id' => $saveDrawing->handle($kid, $data['key'], $data['mood'], $data['strokes'])->id]);
     }
 
     public function ping(Request $request, TrackPlayTime $trackPlayTime): JsonResponse

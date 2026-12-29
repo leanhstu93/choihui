@@ -11,7 +11,7 @@
     </header>
 
     <nav class="grid flex-1 content-center gap-4 md:grid-cols-3" aria-label="Chọn việc">
-        <a href="{{ route('kids.play.subjects') }}" class="flex items-center gap-5 rounded-3xl bg-emerald-700 p-6 text-white shadow-lg motion-safe:transition motion-safe:active:scale-95 md:min-h-72 md:flex-col md:justify-center md:text-center">
+        <a href="{{ route('kids.play.subjects') }}" class="flex items-center gap-5 rounded-3xl bg-emerald-700 p-6 text-white shadow-lg motion-safe:transition motion-safe:active:scale-95 md:min-h-60 md:flex-col md:justify-center md:text-center">
             <span class="text-6xl md:text-8xl" aria-hidden="true">✏️</span>
             <span>
                 <span class="block text-3xl font-bold">Học</span>
@@ -20,7 +20,7 @@
         </a>
 
         @if ($play->canPlay())
-            <a href="{{ route('kids.play.game') }}" class="flex items-center gap-5 rounded-3xl bg-violet-700 p-6 text-white shadow-lg motion-safe:transition motion-safe:active:scale-95 md:min-h-72 md:flex-col md:justify-center md:text-center">
+            <a href="{{ route('kids.play.games') }}" class="flex items-center gap-5 rounded-3xl bg-violet-700 p-6 text-white shadow-lg motion-safe:transition motion-safe:active:scale-95 md:min-h-60 md:flex-col md:justify-center md:text-center">
                 <span class="text-6xl md:text-8xl" aria-hidden="true">🎮</span>
                 <span>
                     <span class="block text-3xl font-bold">Chơi</span>
@@ -28,7 +28,7 @@
                 </span>
             </a>
         @else
-            <div class="flex items-center gap-5 rounded-3xl border-4 border-dashed border-violet-300 bg-white p-6 text-violet-900 md:min-h-72 md:flex-col md:justify-center md:text-center">
+            <div class="flex items-center gap-5 rounded-3xl border-4 border-dashed border-violet-300 bg-white p-6 text-violet-900 md:min-h-60 md:flex-col md:justify-center md:text-center">
                 <span class="text-6xl grayscale md:text-8xl" aria-hidden="true">🎮</span>
                 <span>
                     <span class="block text-3xl font-bold">Chơi</span>
@@ -37,13 +37,19 @@
             </div>
         @endif
 
-        <a href="{{ route('kids.play.rewards') }}" class="flex items-center gap-5 rounded-3xl bg-orange-700 p-6 text-white shadow-lg motion-safe:transition motion-safe:active:scale-95 md:min-h-72 md:flex-col md:justify-center md:text-center">
+        <a href="{{ route('kids.play.rewards') }}" class="flex items-center gap-5 rounded-3xl bg-orange-700 p-6 text-white shadow-lg motion-safe:transition motion-safe:active:scale-95 md:min-h-60 md:flex-col md:justify-center md:text-center">
             <span class="text-6xl md:text-8xl" aria-hidden="true">🎁</span>
             <span>
                 <span class="block text-3xl font-bold">Đổi quà</span>
                 <span class="mt-1 block text-lg">Con có {{ $stars }} sao</span>
             </span>
         </a>
+    </nav>
+
+    <nav class="grid grid-cols-3 gap-3 sm:gap-4" aria-label="Góc riêng">
+        @foreach ([['kids.play.pet', $pet?->emoji() ?? '🥚', $pet->name ?? 'Nuôi thú'], ['kids.play.shelf', '📚', 'Tủ sách'], ['kids.play.diary', '🎨', 'Vẽ']] as [$route, $icon, $label])
+            <a href="{{ route($route) }}" class="flex min-h-24 flex-col items-center justify-center gap-1 rounded-3xl bg-white p-3 text-center text-sky-950 shadow-sm motion-safe:transition motion-safe:active:scale-95 sm:flex-row sm:gap-3"><span class="text-4xl" aria-hidden="true">{{ $icon }}</span><span class="text-lg font-bold sm:text-xl">{{ $label }}</span></a>
+        @endforeach
     </nav>
 
     @if ($homeworkCount > 0 || $hasTimetable)

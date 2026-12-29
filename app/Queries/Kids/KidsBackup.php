@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Queries\Kids;
 
+use App\Models\Kids\KidBook;
+use App\Models\Kids\KidDrawing;
 use App\Models\Kids\KidHomework;
 use App\Models\Kids\KidPlayDay;
 use App\Models\Kids\KidPracticeQuestion;
@@ -36,7 +38,7 @@ final class KidsBackup
             ->withoutGlobalScope(KidProfile::OWNER_SCOPE)
             ->where('user_id', $user->id)
             ->with([
-                'skills' => $unscoped, 'reviewItems' => $unscoped, 'starEntries' => $unscoped, 'playDays' => $unscoped, 'rewards' => $unscoped, 'rewardRequests' => $unscoped, 'timetableDays' => $unscoped, 'homework' => $unscoped, 'teacherNotes' => $unscoped,
+                'skills' => $unscoped, 'reviewItems' => $unscoped, 'starEntries' => $unscoped, 'playDays' => $unscoped, 'rewards' => $unscoped, 'rewardRequests' => $unscoped, 'timetableDays' => $unscoped, 'homework' => $unscoped, 'teacherNotes' => $unscoped, 'pet' => $unscoped, 'books' => $unscoped, 'drawings' => $unscoped,
                 'practiceSessions' => fn ($query) => $query->withoutGlobalScope(KidProfile::OWNER_SCOPE)->whereNotNull('finished_at')->orderBy('finished_at')->orderBy('id'),
                 'practiceSessions.questions' => $unscoped,
             ])
@@ -52,6 +54,9 @@ final class KidsBackup
                 'timetable' => $kid->timetableDays->sortBy('weekday')->map(fn (KidTimetableDay $row): array => ['weekday' => $row->weekday, 'morning' => $row->morning, 'afternoon' => $row->afternoon, 'bring' => $row->bring])->values()->all(),
                 'homework' => $kid->homework->sortBy('id')->map(fn (KidHomework $row): array => ['title' => $row->title, 'due_on' => $row->due_on->toDateString(), 'done_at' => $row->done_at?->format('Y-m-d H:i:s')])->values()->all(),
                 'teacher_notes' => $kid->teacherNotes->sortBy('id')->map(fn (KidTeacherNote $row): array => ['noted_on' => $row->noted_on->toDateString(), 'kind' => $row->kind->value, 'content' => $row->content])->values()->all(),
+                'pet' => $kid->pet === null ? null : ['species' => $kid->pet->species, 'name' => $kid->pet->name, 'meals' => $kid->pet->meals, 'adopted_at' => $kid->pet->adopted_at->format('Y-m-d H:i:s')],
+                'books' => $kid->books->sortBy('id')->map(fn (KidBook $row): array => ['title' => $row->title, 'story_key' => $row->story_key, 'read_on' => $row->read_on?->toDateString(), 'feeling' => $row->feeling])->values()->all(),
+                'drawings' => $kid->drawings->sortBy('id')->map(fn (KidDrawing $row): array => ['client_key' => $row->client_key, 'drawn_on' => $row->drawn_on->toDateString(), 'mood' => $row->mood, 'strokes' => $row->strokes])->values()->all(),
                 'skills' => $kid->skills->sortBy('id')->map(fn (KidSkillSetting $row): array => ['skill' => $row->skill->value, 'enabled' => $row->enabled])->values()->all(),
                 'sessions' => $kid->practiceSessions->map(fn (KidPracticeSession $session): array => [
                     'started_at' => $session->started_at->format('Y-m-d H:i:s'),

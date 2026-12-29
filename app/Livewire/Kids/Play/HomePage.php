@@ -23,6 +23,7 @@ class HomePage extends KidPage
 
         return view('livewire.kids.play.home-page', [
             'kid' => $kid,
+            'pet' => $kid->pet()->first(),
             'stars' => $kid->starBalance(),
             'homeworkCount' => $kid->homework()->whereNull('done_at')->count(),
             'hasTimetable' => $kid->timetableDays()->exists(),

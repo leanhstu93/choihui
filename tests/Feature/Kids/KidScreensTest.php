@@ -87,7 +87,7 @@ test('another account cannot open or change a profile', function () {
     $reward = KidReward::factory()->for($kid, 'profile')->create();
     $this->actingAs($this->user);
 
-    foreach (['show', 'edit', 'skills', 'results', 'rewards', 'school'] as $route) {
+    foreach (['show', 'edit', 'skills', 'results', 'rewards', 'school', 'shelf'] as $route) {
         $this->get(route("kids.{$route}", $kid))->assertNotFound();
     }
 
@@ -116,13 +116,13 @@ test('a game starts after a lesson with the chosen cards', function () {
     $kid = KidProfile::factory()->for($this->user)->create();
     $this->withCookies(kidCookie($kid));
     $this->get('/be')->assertSee('Làm xong 1 bài để chơi nhé');
-    $this->postJson(route('kids.play.game.start'), ['pairs' => 6, 'mode' => 'hinh'])->assertUnprocessable();
+    $this->postJson(route('kids.play.game.start'), ['game' => 'lat_the', 'pairs' => 6, 'mode' => 'hinh'])->assertUnprocessable();
 
     finishKidLesson($kid);
 
     $this->get('/be')->assertSee('Còn 15 phút');
-    $this->postJson(route('kids.play.game.start'), ['pairs' => 8, 'mode' => 'phep_tinh'])->assertOk()->assertJsonCount(16, 'cards')->assertJson(['remaining' => 900]);
-    $this->postJson(route('kids.play.game.start'), ['pairs' => 7, 'mode' => 'hinh'])->assertJsonValidationErrors('pairs');
+    $this->postJson(route('kids.play.game.start'), ['game' => 'lat_the', 'pairs' => 8, 'mode' => 'phep_tinh'])->assertOk()->assertJsonCount(16, 'cards')->assertJson(['remaining' => 900]);
+    $this->postJson(route('kids.play.game.start'), ['game' => 'lat_the', 'pairs' => 7, 'mode' => 'hinh'])->assertJsonValidationErrors('pairs');
 });
 
 test('a kid swaps stars for a reward and the parent sees it', function () {

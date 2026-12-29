@@ -40,15 +40,24 @@ use App\Livewire\Kids\KidIndex;
 use App\Livewire\Kids\KidResultsPage;
 use App\Livewire\Kids\KidRewardsPage;
 use App\Livewire\Kids\KidSchoolPage;
+use App\Livewire\Kids\KidShelfPage;
 use App\Livewire\Kids\KidShow;
 use App\Livewire\Kids\KidSkillsPage;
+use App\Livewire\Kids\Play\DiaryPage as KidDiaryPage;
+use App\Livewire\Kids\Play\DrawPage as KidDrawPage;
 use App\Livewire\Kids\Play\ExitPage as KidExitPage;
 use App\Livewire\Kids\Play\GamePage as KidGamePage;
+use App\Livewire\Kids\Play\GamesPage as KidGamesPage;
 use App\Livewire\Kids\Play\HomePage as KidHomePage;
+use App\Livewire\Kids\Play\PetPage as KidPetPage;
 use App\Livewire\Kids\Play\PracticePage as KidPracticePage;
+use App\Livewire\Kids\Play\PuzzlePage as KidPuzzlePage;
 use App\Livewire\Kids\Play\RewardShop as KidRewardShop;
 use App\Livewire\Kids\Play\SchoolPage as KidPlaySchoolPage;
+use App\Livewire\Kids\Play\ShelfPage as KidPlayShelfPage;
+use App\Livewire\Kids\Play\StoryPage as KidStoryPage;
 use App\Livewire\Kids\Play\SubjectPage as KidSubjectPage;
+use App\Livewire\Kids\Play\SudokuPage as KidSudokuPage;
 use App\Livewire\Members\MemberIndex;
 use App\Livewire\Members\MemberShow;
 use App\Livewire\NetWorth\NetWorthPage;
@@ -102,7 +111,15 @@ Route::middleware('auth')->group(function () {
         Route::get('hoc', KidSubjectPage::class)->name('subjects');
         Route::get('hoc/{subject}', KidPracticePage::class)->name('practice');
         Route::get('di-hoc', KidPlaySchoolPage::class)->name('school');
-        Route::get('choi', KidGamePage::class)->name('game');
+        Route::get('choi', KidGamesPage::class)->name('games');
+        Route::get('choi/lat-the', KidGamePage::class)->name('game');
+        Route::get('choi/sudoku', KidSudokuPage::class)->name('sudoku');
+        Route::get('choi/ghep-hinh', KidPuzzlePage::class)->name('puzzle');
+        Route::get('ban-thu', KidPetPage::class)->name('pet');
+        Route::get('tu-sach', KidPlayShelfPage::class)->name('shelf');
+        Route::get('tu-sach/{story}', KidStoryPage::class)->name('story');
+        Route::get('nhat-ky', KidDiaryPage::class)->name('diary');
+        Route::get('nhat-ky/ve', KidDrawPage::class)->name('draw');
         Route::get('doi-qua', KidRewardShop::class)->name('rewards');
         Route::get('thoat', KidExitPage::class)->name('exit');
 
@@ -110,6 +127,7 @@ Route::middleware('auth')->group(function () {
             Route::post('tra-loi/{practiceSessionId}', 'answer')->name('answer');
             Route::post('choi/van-moi', 'startGame')->name('game.start');
             Route::post('choi/nhip', 'ping')->name('game.ping');
+            Route::post('nhat-ky', 'saveDrawing')->name('diary.store');
         });
     });
 
@@ -206,6 +224,7 @@ Route::middleware('auth')->group(function () {
             Route::get('{kidProfile}/dang-bai', KidSkillsPage::class)->name('skills');
             Route::get('{kidProfile}/o-lop', KidSchoolPage::class)->name('school');
             Route::get('{kidProfile}/ket-qua', KidResultsPage::class)->name('results');
+            Route::get('{kidProfile}/sach-va-tranh', KidShelfPage::class)->name('shelf');
             Route::get('{kidProfile}/phan-thuong', KidRewardsPage::class)->name('rewards');
         });
 

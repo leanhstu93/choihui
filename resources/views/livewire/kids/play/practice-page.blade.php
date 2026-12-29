@@ -1,5 +1,5 @@
 <div class="flex flex-1 flex-col gap-4" wire:ignore
-     x-data="kidPractice({{ \Illuminate\Support\Js::from(['questions' => $questions, 'answerUrl' => route('kids.play.answer', $practiceSessionId), 'name' => $kid->nickname]) }})"
+     x-data="kidPractice({{ \Illuminate\Support\Js::from(['questions' => $questions, 'answerUrl' => route('kids.play.answer', $practiceSessionId), 'name' => $kid->nickname, 'english' => $subject === \App\Enums\Kids\KidSubject::TiengAnh]) }})"
      x-on:keydown.window="onKey($event)">
     <x-kids.top-bar :title="'Học '.$subject->label()">
         <button type="button" x-on:click="toggleSound()" class="flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-2xl shadow-sm" x-bind:aria-pressed="sound" aria-label="Âm thanh"><span x-text="sound ? '🔔' : '🔕'">🔔</span></button>
@@ -47,7 +47,14 @@
                 </template>
 
                 <template x-if="! question.story && ! question.clock">
-                    <p class="font-bold" x-bind:class="question.kind === 'choice' ? 'text-4xl leading-snug' : 'whitespace-nowrap text-5xl tabular-nums sm:text-6xl'"><span x-text="question.prompt"></span><span x-show="question.kind === 'number'"> = ?</span></p>
+                    <p class="font-bold" x-bind:class="isPicture() ? 'text-9xl' : question.kind === 'choice' ? 'text-4xl leading-snug' : 'whitespace-nowrap text-5xl tabular-nums sm:text-6xl'"><span x-text="question.prompt"></span><span x-show="question.kind === 'number'"> = ?</span></p>
+                </template>
+
+                <template x-if="english">
+                    <div class="flex flex-col items-center gap-3">
+                        <p class="text-xl font-semibold text-slate-700" x-text="isPicture() ? 'Từ nào chỉ hình này?' : 'Từ này nghĩa là gì?'"></p>
+                        <button type="button" x-show="canSpeakEnglish && (feedback || ! isPicture())" x-on:click="speak(englishWord(), 'en')" class="inline-flex h-14 items-center gap-2 rounded-2xl bg-sky-100 px-5 text-lg font-semibold text-sky-900">🔊 Nghe đọc</button>
+                    </div>
                 </template>
 
                 {{-- Gợi ý sau lần sai đầu --}}

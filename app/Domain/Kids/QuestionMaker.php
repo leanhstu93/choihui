@@ -30,6 +30,7 @@ final readonly class QuestionMaker
             KidSkill::DongHo => 'clock:'.$this->random->getInt(1, 12).':'.([0, 15, 30][$this->random->getInt(0, 2)]),
             KidSkill::LoiVan => $this->story($enabled),
             KidSkill::AmLN, KidSkill::AmChTr, KidSkill::AmSX, KidSkill::HoiNga, KidSkill::DienTu => "tv:{$skill->value}:".$this->random->getInt(0, count(VietnameseBank::ITEMS[$skill->value]) - 1),
+            KidSkill::ConVat, KidSkill::MauSo, KidSkill::DoAn, KidSkill::DoVat, KidSkill::GiaDinh => "en:{$skill->value}:".EnglishBank::DIRECTIONS[$this->random->getInt(0, 1)].':'.$this->random->getInt(0, count(EnglishBank::WORDS[$skill->value]) - 1),
         });
     }
 

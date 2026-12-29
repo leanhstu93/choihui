@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Enums\Kids;
 
 /**
- * Dạng bài con luyện: Toán lớp 2 (document/11-goc-cua-con.md mục 4, D1–D8) và Tiếng Việt (mục 10).
+ * Dạng bài con luyện: Toán lớp 2 (document/11-goc-cua-con.md mục 4, D1–D8), Tiếng Việt (mục 10), Tiếng Anh (mục 11).
  */
 enum KidSkill: string
 {
@@ -22,6 +22,11 @@ enum KidSkill: string
     case AmSX = 's_x';
     case HoiNga = 'hoi_nga';
     case DienTu = 'dien_tu';
+    case ConVat = 'en_con_vat';
+    case MauSo = 'en_mau_so';
+    case DoAn = 'en_do_an';
+    case DoVat = 'en_do_vat';
+    case GiaDinh = 'en_gia_dinh';
 
     /**
      * Bật sẵn cho hồ sơ mới (K8).
@@ -37,6 +42,7 @@ enum KidSkill: string
     {
         return match ($this) {
             self::AmLN, self::AmChTr, self::AmSX, self::HoiNga, self::DienTu => KidSubject::TiengViet,
+            self::ConVat, self::MauSo, self::DoAn, self::DoVat, self::GiaDinh => KidSubject::TiengAnh,
             default => KidSubject::Toan,
         };
     }
@@ -57,6 +63,11 @@ enum KidSkill: string
             self::AmSX => 'Chính tả: s hay x',
             self::HoiNga => 'Chính tả: dấu hỏi hay dấu ngã',
             self::DienTu => 'Chọn từ điền vào câu',
+            self::ConVat => 'Từ vựng: con vật',
+            self::MauSo => 'Từ vựng: màu sắc và số',
+            self::DoAn => 'Từ vựng: đồ ăn',
+            self::DoVat => 'Từ vựng: đồ vật',
+            self::GiaDinh => 'Từ vựng: gia đình và cơ thể',
         };
     }
 
@@ -76,6 +87,11 @@ enum KidSkill: string
             self::AmSX => '…ách vở · …e đạp',
             self::HoiNga => 'vẽ tranh · ngủ trưa',
             self::DienTu => 'Đàn cá … dưới nước.',
+            self::ConVat => 'cat 🐱 · dog 🐶',
+            self::MauSo => 'red 🔴 · one 1️⃣',
+            self::DoAn => 'apple 🍎 · milk 🥛',
+            self::DoVat => 'book 📖 · chair 🪑',
+            self::GiaDinh => 'mother 👩 · hand ✋',
         };
     }
 }

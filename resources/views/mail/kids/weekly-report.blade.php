@@ -26,6 +26,14 @@ Tuần này con chưa luyện bài nào trong app.
 **Bài tập về nhà:** xong {{ $report['homeworkDone'] }}{{ $report['homeworkLate'] > 0 ? ', còn '.$report['homeworkLate'].' bài tới hạn chưa xong' : '' }}.
 
 @endif
+@if ($report['books'] !== [])
+**Đọc xong:** {{ implode(', ', $report['books']) }}.
+
+@endif
+@if ($report['drawings'] > 0)
+**Nhật ký vẽ:** thêm {{ $report['drawings'] }} bức tranh.
+
+@endif
 @if ($report['notes'] !== [])
 **Nhận xét của cô**
 

@@ -11,12 +11,14 @@ enum KidSubject: string
 {
     case Toan = 'toan';
     case TiengViet = 'tieng_viet';
+    case TiengAnh = 'tieng_anh';
 
     public function label(): string
     {
         return match ($this) {
             self::Toan => 'Toán',
             self::TiengViet => 'Tiếng Việt',
+            self::TiengAnh => 'Tiếng Anh',
         };
     }
 
@@ -25,6 +27,7 @@ enum KidSubject: string
         return match ($this) {
             self::Toan => '🔢',
             self::TiengViet => '📖',
+            self::TiengAnh => '🔤',
         };
     }
 }

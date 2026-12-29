@@ -6,6 +6,8 @@ namespace App\Queries\Kids;
 
 use App\Domain\Kids\Question;
 use App\Enums\Kids\KidSkill;
+use App\Models\Kids\KidBook;
+use App\Models\Kids\KidDrawing;
 use App\Models\Kids\KidHomework;
 use App\Models\Kids\KidPracticeQuestion;
 use App\Models\Kids\KidPracticeSession;
@@ -18,7 +20,7 @@ use Carbon\CarbonImmutable;
  * Báo cáo một tuần, thứ 2 tới chủ nhật (document/11-goc-cua-con.md mục 10). Chạy nền không có ai đăng
  * nhập nên lọc theo hồ sơ và bỏ global scope.
  *
- * @phpstan-type Report array{kid: KidProfile, days: int, lessons: int, stars: int, skills: list<array{label: string, percent: int, total: int}>, missed: list<string>, homeworkDone: int, homeworkLate: int, notes: list<KidTeacherNote>}
+ * @phpstan-type Report array{kid: KidProfile, days: int, lessons: int, stars: int, skills: list<array{label: string, percent: int, total: int}>, missed: list<string>, homeworkDone: int, homeworkLate: int, books: list<string>, drawings: int, notes: list<KidTeacherNote>}
  */
 final class WeeklyKidReport
 {
@@ -35,7 +37,10 @@ final class WeeklyKidReport
         $notes = KidTeacherNote::query()->withoutGlobalScope($scope)->where('kid_profile_id', $profile->id)->whereBetween('noted_on', $week)->orderBy('noted_on')->get();
         $homeworkDone = KidHomework::query()->withoutGlobalScope($scope)->where('kid_profile_id', $profile->id)->where('done_at', '>=', $monday)->where('done_at', '<', $monday->addDays(7))->count();
 
-        if ($sessions->isEmpty() && $notes->isEmpty() && $homeworkDone === 0) {
+        $books = KidBook::query()->withoutGlobalScope($scope)->where('kid_profile_id', $profile->id)->whereBetween('read_on', $week)->orderBy('read_on')->get();
+        $drawings = KidDrawing::query()->withoutGlobalScope($scope)->where('kid_profile_id', $profile->id)->whereBetween('drawn_on', $week)->count();
+
+        if ($sessions->isEmpty() && $notes->isEmpty() && $homeworkDone === 0 && $books->isEmpty() && $drawings === 0) {
             return null;
         }
 
@@ -57,6 +62,8 @@ final class WeeklyKidReport
             'missed' => $questions->where('first_correct', false)->countBy('fact_key')->sortDesc()->keys()->take(5)->map(fn (string $key): string => Question::fromKey($key)->solution)->values()->all(),
             'homeworkDone' => $homeworkDone,
             'homeworkLate' => KidHomework::query()->withoutGlobalScope($scope)->where('kid_profile_id', $profile->id)->whereNull('done_at')->where('due_on', '<=', $day->toDateString())->count(),
+            'books' => $books->map(fn (KidBook $book): string => $book->title)->values()->all(),
+            'drawings' => $drawings,
             'notes' => $notes->values()->all(),
         ];
     }

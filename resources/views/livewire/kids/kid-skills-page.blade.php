@@ -11,7 +11,7 @@
     @foreach ($subjects as $subject)
     <section class="space-y-2">
     <h3 class="px-1 text-sm font-semibold text-gray-600">{{ $subject->icon() }} {{ $subject->label() }}</h3>
-    @if ($subject === \App\Enums\Kids\KidSubject::TiengViet)
+    @if ($subject !== \App\Enums\Kids\KidSubject::Toan)
         <p class="px-1 text-sm text-gray-500">Câu hỏi do app tự soạn. Bạn bấm "Xem trước" để duyệt rồi hãy bật cho con.</p>
     @endif
     <ul class="divide-y divide-gray-100 rounded-2xl bg-white shadow-sm">

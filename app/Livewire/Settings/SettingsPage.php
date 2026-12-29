@@ -109,7 +109,7 @@ class SettingsPage extends Component
         abort_if($this->user()->isHost(), 404);
 
         $this->validate([
-            'backupFile' => ['required', 'file', 'max:5120'],
+            'backupFile' => ['required', 'file', 'max:10240'],
             'confirmRestore' => ['accepted'],
         ], [
             'backupFile.required' => 'Vui lòng chọn file sao lưu.',
