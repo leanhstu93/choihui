@@ -4,20 +4,25 @@ declare(strict_types=1);
 
 namespace App\Livewire\Kids;
 
+use App\Actions\Kids\HomeworkPhotos;
 use App\Actions\Kids\SaveKidHomework;
 use App\Actions\Kids\SaveKidReminders;
 use App\Actions\Kids\SaveTeacherNote;
 use App\Actions\Kids\SaveTimetableDay;
+use App\Enums\Kids\HomeworkPhotoKind;
 use App\Enums\Kids\KidNoteKind;
+use App\Http\Requests\StorePhotosRequest;
 use App\Models\Kids\KidHomework;
 use App\Models\Kids\KidProfile;
 use App\Models\Kids\KidTimetableDay;
 use App\Queries\Kids\SchoolBag;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
+use Livewire\WithFileUploads;
 
 /**
  * Chuyện ở lớp: bài tập, thời khóa biểu, nhận xét của cô, email nhắc (document/11-goc-cua-con.md mục 10).
@@ -26,9 +31,14 @@ use Livewire\Attributes\Title;
 #[Title('Ở lớp')]
 class KidSchoolPage extends ParentPage
 {
+    use WithFileUploads;
+
     public string $homeworkTitle = '';
 
     public string $homeworkDueOn = '';
+
+    /** @var array<int, UploadedFile> Ảnh đề cô giao */
+    public array $photos = [];
 
     /** Thứ đang sửa trong thời khóa biểu; 0 là không sửa. */
     public int $editingWeekday = 0;
@@ -61,15 +71,19 @@ class KidSchoolPage extends ParentPage
         $this->breakUntil = (string) $kidProfile->school_break_until?->toDateString();
     }
 
-    public function addHomework(SaveKidHomework $saveHomework): void
+    public function addHomework(SaveKidHomework $saveHomework, HomeworkPhotos $homeworkPhotos): void
     {
         $validated = $this->validate([
-            'homeworkTitle' => ['required', 'string', 'max:200'],
+            'homeworkTitle' => [$this->photos === [] ? 'required' : 'nullable', 'string', 'max:200'],
             'homeworkDueOn' => ['required', 'date_format:Y-m-d', 'after_or_equal:2020-01-01', 'before:2100-01-01'],
         ], attributes: ['homeworkTitle' => 'bài tập', 'homeworkDueOn' => 'ngày nộp']);
 
-        $saveHomework->handle($this->kid(), trim($validated['homeworkTitle']), CarbonImmutable::parse($validated['homeworkDueOn']));
-        $this->reset('homeworkTitle');
+        StorePhotosRequest::makeValidator(['photos' => $this->photos], HomeworkPhotoKind::De->max(), HomeworkPhotoKind::De->max())->validate();
+
+        // Có ảnh rồi thì khỏi bắt bố mẹ gõ lại tên bài.
+        $homework = $saveHomework->handle($this->kid(), trim((string) $validated['homeworkTitle']) ?: 'Bài cô giao (xem ảnh)', CarbonImmutable::parse($validated['homeworkDueOn']));
+        $homeworkPhotos->add($homework, HomeworkPhotoKind::De, $this->photos);
+        $this->reset('homeworkTitle', 'photos');
     }
 
     public function markHomework(string $id, bool $done, SaveKidHomework $saveHomework): void
@@ -139,7 +153,7 @@ class KidSchoolPage extends ParentPage
             'kid' => $kid,
             'today' => CarbonImmutable::today(),
             'openHomework' => $bag->openHomework($kid),
-            'doneHomework' => $kid->homework()->whereNotNull('done_at')->latest('done_at')->limit(5)->get(),
+            'doneHomework' => $kid->homework()->whereNotNull('done_at')->withCount('photos')->latest('done_at')->limit(5)->get(),
             'timetable' => $bag->timetable($kid)->keyBy('weekday'),
             'notes' => $kid->teacherNotes()->latest('noted_on')->latest('id')->limit(20)->get(),
             'noteKinds' => KidNoteKind::cases(),

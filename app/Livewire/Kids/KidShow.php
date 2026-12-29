@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\Kids;
 
 use App\Actions\Kids\DecideRewardRequest;
+use App\Enums\Kids\HomeworkPhotoKind;
 use App\Enums\Kids\KidRequestStatus;
 use App\Http\Middleware\Kids\ConfineToKidMode;
 use App\Models\User;
@@ -57,6 +58,7 @@ class KidShow extends ParentPage
             'days' => $results->lastSevenDays($kid),
             'play' => $playTime->status($kid),
             'requests' => $kid->rewardRequests()->where('status', KidRequestStatus::Cho)->oldest()->get(),
+            'toReviewCount' => $kid->homework()->whereNotNull('done_at')->whereNull('review')->whereHas('photos', fn ($query) => $query->where('kind', HomeworkPhotoKind::Bai))->count(),
             'homeworkCount' => $kid->homework()->whereNull('done_at')->count(),
             'hasRewards' => $kid->rewards()->whereNull('hidden_at')->exists(),
             'enabledSkills' => $kid->enabledSkills(),

@@ -50,6 +50,7 @@ class User extends Authenticatable
             Storage::disk(GoldItemPhoto::DISK)->deleteDirectory("gold/{$user->id}");
             Storage::disk(RepairRecordPhoto::DISK)->deleteDirectory("repairs/{$user->id}");
             Storage::disk(HealthRecordPhoto::DISK)->deleteDirectory("health/{$user->id}");
+            Storage::disk('local')->deleteDirectory("kids/{$user->id}");
         });
     }
 

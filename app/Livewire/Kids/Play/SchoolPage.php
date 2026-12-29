@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\Kids\Play;
 
 use App\Actions\Kids\SaveKidHomework;
+use App\Enums\Kids\HomeworkReview;
 use App\Queries\Kids\SchoolBag;
 use Carbon\CarbonImmutable;
 use Illuminate\View\View;
@@ -20,7 +21,12 @@ class SchoolPage extends KidPage
 {
     public function mark(string $id, bool $done, SaveKidHomework $saveHomework): void
     {
-        $saveHomework->mark($this->kid()->homework()->findOrFail($id), $done);
+        $homework = $this->kid()->homework()->findOrFail($id);
+
+        // Bố mẹ đã chấm Đạt thì con không đổi lại được.
+        if ($homework->review !== HomeworkReview::Dat) {
+            $saveHomework->mark($homework, $done);
+        }
     }
 
     public function render(SchoolBag $bag): View

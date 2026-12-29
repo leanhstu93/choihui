@@ -70,7 +70,7 @@ final class SchoolBag
     {
         return KidHomework::query()->withoutGlobalScope(KidProfile::OWNER_SCOPE)->where('kid_profile_id', $profile->id)->whereNull('done_at')
             ->when($until, fn ($query) => $query->where('due_on', '<=', $until->toDateString()))
-            ->orderBy('due_on')->orderBy('id')->get();
+            ->withCount('photos')->orderBy('due_on')->orderBy('id')->get();
     }
 
     private function onBreak(KidProfile $profile, CarbonImmutable $date): bool

@@ -1,6 +1,10 @@
 {
+  "_photos-DgUOQdcd.js": {
+    "file": "assets/photos-DgUOQdcd.js",
+    "name": "photos"
+  },
   "resources/css/app.css": {
-    "file": "assets/app-DfNURXTt.css",
+    "file": "assets/app-A7jbBrpD.css",
     "name": "app",
     "names": [
       "app.css"
@@ -9,16 +13,22 @@
     "isEntry": true
   },
   "resources/js/app.js": {
-    "file": "assets/app-Cfs4rHHO.js",
+    "file": "assets/app-B9g1AN0y.js",
     "name": "app",
     "src": "resources/js/app.js",
-    "isEntry": true
+    "isEntry": true,
+    "imports": [
+      "_photos-DgUOQdcd.js"
+    ]
   },
   "resources/js/kids.js": {
-    "file": "assets/kids-DTrHLXWe.js",
+    "file": "assets/kids-W4On92Wq.js",
     "name": "kids",
     "src": "resources/js/kids.js",
-    "isEntry": true
+    "isEntry": true,
+    "imports": [
+      "_photos-DgUOQdcd.js"
+    ]
   },
   "resources/js/transfer/transfer-ui.js": {
     "file": "assets/transfer-ui-Cgz4oCnF.js",

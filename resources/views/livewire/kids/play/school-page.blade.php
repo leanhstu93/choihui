@@ -10,18 +10,24 @@
             <ul class="mt-3 space-y-3">
                 @foreach ($homework as $item)
                     <li wire:key="homework-{{ $item->id }}">
-                        <button type="button" wire:click="mark('{{ $item->id }}', true)" wire:loading.attr="disabled" class="flex min-h-16 w-full items-center gap-4 rounded-2xl border-4 border-slate-200 p-3 text-left">
-                            <span class="h-9 w-9 shrink-0 rounded-full border-4 border-slate-400" aria-hidden="true"></span>
-                            <span class="min-w-0 flex-1"><span class="block text-xl font-semibold">{{ $item->title }}</span><span class="text-lg text-slate-700">{{ $item->dueLabel($today) }}</span></span>
-                            <span class="shrink-0 text-lg font-semibold text-emerald-800">Xong</span>
-                        </button>
+                        <div class="flex min-h-16 items-center gap-2 rounded-2xl border-4 {{ $item->review ? 'border-amber-400' : 'border-slate-200' }} p-2">
+                            <button type="button" wire:click="mark('{{ $item->id }}', true)" wire:loading.attr="disabled" class="flex h-14 w-14 shrink-0 items-center justify-center" aria-label="Đánh dấu xong: {{ $item->title }}"><span class="h-9 w-9 rounded-full border-4 border-slate-400"></span></button>
+                            <a href="{{ route('kids.play.homework', $item->id) }}" class="flex min-w-0 flex-1 items-center gap-3 py-1">
+                                <span class="min-w-0 flex-1"><span class="block text-xl font-semibold">{{ $item->title }}</span><span class="text-lg text-slate-700">{{ $item->review ? 'Sửa lại rồi nộp nhé' : $item->dueLabel($today) }}</span></span>
+                                <span class="shrink-0 rounded-xl bg-sky-800 px-4 py-3 text-lg font-bold text-white">Làm bài</span>
+                            </a>
+                        </div>
                     </li>
                 @endforeach
                 @foreach ($doneToday as $item)
                     <li wire:key="done-{{ $item->id }}" class="flex min-h-16 items-center gap-4 rounded-2xl bg-emerald-50 p-3">
                         <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-xl font-bold text-white" aria-label="Đã xong">✓</span>
-                        <span class="min-w-0 flex-1 text-xl font-semibold">{{ $item->title }}</span>
-                        <button type="button" wire:click="mark('{{ $item->id }}', false)" class="h-14 shrink-0 px-3 text-base text-sky-900 underline">Chưa xong</button>
+                        <a href="{{ route('kids.play.homework', $item->id) }}" class="min-w-0 flex-1 py-2 text-xl font-semibold">{{ $item->title }}</a>
+                        @if ($item->review)
+                            <span class="shrink-0 px-2 text-lg font-bold text-emerald-800">🌟 Đạt</span>
+                        @else
+                            <button type="button" wire:click="mark('{{ $item->id }}', false)" class="h-14 shrink-0 px-3 text-base text-sky-900 underline">Chưa xong</button>
+                        @endif
                     </li>
                 @endforeach
             </ul>

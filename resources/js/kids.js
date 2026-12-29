@@ -1,3 +1,5 @@
+import { shrinkPhoto, toJpeg } from './photos';
+
 /**
  * Khu vực của con (/be, document/11-goc-cua-con.md): luyện bài, trò chơi, đọc truyện, vẽ tranh. Đề, đáp án, sao
  * và giờ chơi đều do server giữ; ở đây chỉ hiển thị và gửi lại khi mất mạng.
@@ -768,6 +770,192 @@ document.addEventListener('alpine:init', () => {
 
             this.busy = false;
             this.error = (await response.json()).message;
+        },
+    }));
+
+    // Làm bài tập: xem đề, phóng to, viết lên ảnh, chụp bài làm trên giấy (mục 12). Nét viết giữ trên máy theo
+    // từng ảnh tới khi bấm cất; lúc cất thì vẽ gộp vào ảnh rồi gửi lên.
+    window.Alpine.data('kidHomework', ({ uploadUrl, first }) => ({
+        current: first,
+        zoom: 1,
+        tool: 'move',
+        color: '#1d4ed8',
+        ink: {},
+        pointer: null,
+        busy: false,
+        error: null,
+
+        init() {
+            this.warn = (event) => {
+                if (this.hasInk() && ! this.leaving) {
+                    event.preventDefault();
+                }
+            };
+            window.addEventListener('beforeunload', this.warn);
+        },
+
+        destroy() {
+            window.removeEventListener('beforeunload', this.warn);
+        },
+
+        open(photo) {
+            this.current = photo;
+            this.zoom = 1;
+            this.$refs.viewer?.scrollIntoView({ block: 'nearest' });
+        },
+
+        strokes() {
+            return this.ink[this.current?.id]?.strokes ?? [];
+        },
+
+        hasInk() {
+            return Object.values(this.ink).some(({ strokes }) => strokes.length > 0);
+        },
+
+        fit() {
+            const { canvas, image } = this.$refs;
+            canvas.width = image.naturalWidth;
+            canvas.height = image.naturalHeight;
+            this.strokes().forEach((stroke) => this.paint(canvas, stroke));
+        },
+
+        point(event) {
+            const { canvas } = this.$refs;
+            const box = canvas.getBoundingClientRect();
+
+            return [(event.clientX - box.left) / box.width * canvas.width, (event.clientY - box.top) / box.height * canvas.height];
+        },
+
+        begin(event) {
+            if (this.tool !== 'pen' || this.pointer !== null || this.busy) {
+                return;
+            }
+
+            this.pointer = event.pointerId;
+            this.$refs.canvas.setPointerCapture(event.pointerId);
+            this.ink[this.current.id] ??= { photo: this.current, strokes: [] };
+            this.strokes().push({ color: this.color, points: [this.point(event)] });
+            this.paint(this.$refs.canvas, this.strokes().at(-1));
+        },
+
+        move(event) {
+            if (event.pointerId !== this.pointer) {
+                return;
+            }
+
+            const stroke = this.strokes().at(-1);
+            stroke.points.push(this.point(event));
+            this.paint(this.$refs.canvas, { ...stroke, points: stroke.points.slice(-2) });
+        },
+
+        end(event) {
+            if (event.pointerId === this.pointer) {
+                this.pointer = null;
+            }
+        },
+
+        paint(canvas, { color, points }) {
+            const context = canvas.getContext('2d');
+            context.strokeStyle = color;
+            context.lineWidth = Math.max(canvas.width, canvas.height) / 350;
+            context.lineCap = context.lineJoin = 'round';
+            context.beginPath();
+            context.moveTo(...points[0]);
+            (points.length > 1 ? points.slice(1) : points).forEach((point) => context.lineTo(...point));
+            context.stroke();
+        },
+
+        undo() {
+            this.strokes().pop();
+            this.fit();
+        },
+
+        async send(file, replaces = null) {
+            const body = new FormData();
+            body.append('photo', file, 'photo.jpg');
+
+            if (replaces !== null) {
+                body.append('replaces', replaces);
+            }
+
+            const response = await fetch(uploadUrl, {
+                method: 'POST',
+                headers: { Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content },
+                body,
+                signal: AbortSignal.timeout?.(60000),
+            });
+
+            if (! response.ok) {
+                throw new Error(response.status === 422 ? (await response.json()).message : '');
+            }
+
+            return response.json();
+        },
+
+        async attempt(action) {
+            if (this.busy) {
+                return false;
+            }
+
+            this.busy = true;
+            this.error = null;
+
+            try {
+                await action();
+
+                return true;
+            } catch (exception) {
+                this.error = exception.name === 'Error' && exception.message !== '' ? exception.message : 'Chưa gửi được. Con chờ một chút rồi bấm lại nhé, bài vẫn còn đây.';
+
+                return false;
+            } finally {
+                this.busy = false;
+                await this.$wire.$refresh();
+            }
+        },
+
+        async pick(event) {
+            const files = [...event.target.files];
+            event.target.value = '';
+            await this.attempt(async () => {
+                for (const file of files) {
+                    await this.send(await shrinkPhoto(file, 2000));
+                }
+            });
+        },
+
+        // Viết lên đề thì thành ảnh bài làm mới, viết tiếp lên ảnh bài làm thì thay ảnh đó.
+        save() {
+            return this.attempt(async () => {
+                for (const [id, { photo, strokes }] of Object.entries(this.ink)) {
+                    if (strokes.length > 0) {
+                        const image = new Image();
+                        image.src = photo.url;
+                        await image.decode();
+                        const canvas = document.createElement('canvas');
+                        canvas.width = image.naturalWidth;
+                        canvas.height = image.naturalHeight;
+                        canvas.getContext('2d').drawImage(image, 0, 0);
+                        strokes.forEach((stroke) => this.paint(canvas, stroke));
+                        const saved = await this.send(await toJpeg(canvas), photo.work ? id : null);
+
+                        if (this.current.id === id) {
+                            this.current = { ...saved, work: true };
+                        }
+                    }
+
+                    delete this.ink[id];
+                }
+            });
+        },
+
+        async finish() {
+            if (this.hasInk() && ! await this.save()) {
+                return;
+            }
+
+            this.leaving = true;
+            this.$wire.finish();
         },
     }));
 });

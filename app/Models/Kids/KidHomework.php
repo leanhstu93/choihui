@@ -4,17 +4,21 @@ declare(strict_types=1);
 
 namespace App\Models\Kids;
 
+use App\Enums\Kids\HomeworkReview;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * Một bài tập về nhà (document/11-goc-cua-con.md mục 10).
+ * Một bài tập về nhà (document/11-goc-cua-con.md mục 10, 12).
  *
  * @property string $kid_profile_id
  * @property string $title
  * @property CarbonImmutable $due_on
  * @property CarbonImmutable|null $done_at
+ * @property HomeworkReview|null $review
+ * @property string|null $review_note
  */
 #[Fillable(['title', 'due_on'])]
 class KidHomework extends KidModel
@@ -29,6 +33,7 @@ class KidHomework extends KidModel
         return [
             'due_on' => 'immutable_date',
             'done_at' => 'immutable_datetime',
+            'review' => HomeworkReview::class,
         ];
     }
 
@@ -38,6 +43,14 @@ class KidHomework extends KidModel
     public function profile(): BelongsTo
     {
         return $this->belongsTo(KidProfile::class, 'kid_profile_id');
+    }
+
+    /**
+     * @return HasMany<KidHomeworkPhoto, $this>
+     */
+    public function photos(): HasMany
+    {
+        return $this->hasMany(KidHomeworkPhoto::class);
     }
 
     /**

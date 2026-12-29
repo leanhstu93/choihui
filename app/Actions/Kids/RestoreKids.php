@@ -8,6 +8,7 @@ use App\Domain\Kids\DrawingStrokes;
 use App\Domain\Kids\LessonPlanner;
 use App\Domain\Kids\Question;
 use App\Domain\Kids\StoryShelf;
+use App\Enums\Kids\HomeworkReview;
 use App\Enums\Kids\KidNoteKind;
 use App\Enums\Kids\KidRequestStatus;
 use App\Enums\Kids\KidSkill;
@@ -16,6 +17,7 @@ use App\Exceptions\KidsActionException;
 use App\Models\Kids\KidBook;
 use App\Models\Kids\KidDrawing;
 use App\Models\Kids\KidHomework;
+use App\Models\Kids\KidHomeworkPhoto;
 use App\Models\Kids\KidPet;
 use App\Models\Kids\KidPlayDay;
 use App\Models\Kids\KidPracticeQuestion;
@@ -30,6 +32,7 @@ use App\Models\Kids\KidTeacherNote;
 use App\Models\Kids\KidTimetableDay;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use InvalidArgumentException;
@@ -122,7 +125,7 @@ final class RestoreKids
             }
 
             foreach ($kid['homework'] ?? [] as $homework) {
-                $this->failWhenInvalid(Validator::make((array) $homework, ['title' => ['required', 'string', 'max:200'], 'due_on' => ['required', 'date_format:Y-m-d'], 'done_at' => ['nullable', $dateTime]]), $position);
+                $this->failWhenInvalid(Validator::make((array) $homework, ['title' => ['required', 'string', 'max:200'], 'due_on' => ['required', 'date_format:Y-m-d'], 'done_at' => ['nullable', $dateTime], 'review' => ['nullable', Rule::enum(HomeworkReview::class)], 'review_note' => ['nullable', 'string', 'max:300']]), $position);
             }
 
             foreach ($kid['teacher_notes'] ?? [] as $note) {
@@ -164,7 +167,10 @@ final class RestoreKids
     public function handle(User $user, array $kids): int
     {
         return DB::transaction(function () use ($user, $kids): int {
+            // File sao lưu không chứa ảnh, nên ảnh bài tập cũ mất theo hồ sơ cũ.
+            $paths = KidHomeworkPhoto::query()->withoutGlobalScope(KidProfile::OWNER_SCOPE)->where('user_id', $user->id)->pluck('path')->all();
             KidProfile::query()->withoutGlobalScope(KidProfile::OWNER_SCOPE)->where('user_id', $user->id)->delete();
+            DB::afterCommit(fn () => Storage::disk(KidHomeworkPhoto::DISK)->delete($paths));
 
             foreach ($kids as $kid) {
                 $profile = (new KidProfile)->forceFill(['user_id' => $user->id] + array_intersect_key($kid, array_flip(['nickname', 'grade', 'avatar', 'play_minutes_per_day', 'evening_reminder', 'weekly_report', 'school_break_until'])));
@@ -176,7 +182,7 @@ final class RestoreKids
                 }
 
                 foreach ($kid['homework'] ?? [] as $row) {
-                    (new KidHomework)->forceFill($owner + ['title' => $row['title'], 'due_on' => $row['due_on'], 'done_at' => $row['done_at'] ?? null])->save();
+                    (new KidHomework)->forceFill($owner + ['title' => $row['title'], 'due_on' => $row['due_on'], 'done_at' => $row['done_at'] ?? null, 'review' => $row['review'] ?? null, 'review_note' => $row['review_note'] ?? null])->save();
                 }
 
                 foreach ($kid['teacher_notes'] ?? [] as $row) {

@@ -52,7 +52,7 @@ final class KidsBackup
                 'weekly_report' => $kid->weekly_report,
                 'school_break_until' => $kid->school_break_until?->toDateString(),
                 'timetable' => $kid->timetableDays->sortBy('weekday')->map(fn (KidTimetableDay $row): array => ['weekday' => $row->weekday, 'morning' => $row->morning, 'afternoon' => $row->afternoon, 'bring' => $row->bring])->values()->all(),
-                'homework' => $kid->homework->sortBy('id')->map(fn (KidHomework $row): array => ['title' => $row->title, 'due_on' => $row->due_on->toDateString(), 'done_at' => $row->done_at?->format('Y-m-d H:i:s')])->values()->all(),
+                'homework' => $kid->homework->sortBy('id')->map(fn (KidHomework $row): array => ['title' => $row->title, 'due_on' => $row->due_on->toDateString(), 'done_at' => $row->done_at?->format('Y-m-d H:i:s'), 'review' => $row->review?->value, 'review_note' => $row->review_note])->values()->all(),
                 'teacher_notes' => $kid->teacherNotes->sortBy('id')->map(fn (KidTeacherNote $row): array => ['noted_on' => $row->noted_on->toDateString(), 'kind' => $row->kind->value, 'content' => $row->content])->values()->all(),
                 'pet' => $kid->pet === null ? null : ['species' => $kid->pet->species, 'name' => $kid->pet->name, 'meals' => $kid->pet->meals, 'adopted_at' => $kid->pet->adopted_at->format('Y-m-d H:i:s')],
                 'books' => $kid->books->sortBy('id')->map(fn (KidBook $row): array => ['title' => $row->title, 'story_key' => $row->story_key, 'read_on' => $row->read_on?->toDateString(), 'feeling' => $row->feeling])->values()->all(),
