@@ -87,7 +87,7 @@ test('another account cannot open or change a profile', function () {
     $reward = KidReward::factory()->for($kid, 'profile')->create();
     $this->actingAs($this->user);
 
-    foreach (['show', 'edit', 'skills', 'results', 'rewards'] as $route) {
+    foreach (['show', 'edit', 'skills', 'results', 'rewards', 'school'] as $route) {
         $this->get(route("kids.{$route}", $kid))->assertNotFound();
     }
 
@@ -99,7 +99,7 @@ test('another account cannot open or change a profile', function () {
 
 test('a kid answers through the browser endpoint without seeing the answers', function () {
     $kid = KidProfile::factory()->for($this->user)->create();
-    $this->withCookies(kidCookie($kid))->get(route('kids.play.practice'))->assertOk();
+    $this->withCookies(kidCookie($kid))->get(route('kids.play.practice', 'toan'))->assertOk();
     $session = $kid->practiceSessions()->sole();
     $url = route('kids.play.answer', $session->id);
 

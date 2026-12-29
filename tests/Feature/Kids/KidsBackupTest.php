@@ -23,6 +23,10 @@ beforeEach(function () {
     finishKidLesson($this->kid, 2);
     app(RequestReward::class)->handle($this->kid, $this->kid->rewards()->sole()->id, 'a');
     app(TrackPlayTime::class)->start($this->kid);
+    $this->kid->forceFill(['weekly_report' => false, 'school_break_until' => '2027-02-10'])->save();
+    $this->kid->timetableDays()->create(['weekday' => 2, 'morning' => ['Toán'], 'afternoon' => [], 'bring' => 'Màu vẽ']);
+    $this->kid->homework()->create(['title' => 'Tập đọc', 'due_on' => '2026-12-29']);
+    $this->kid->teacherNotes()->create(['noted_on' => '2026-12-28', 'kind' => 'khen', 'content' => 'Viết đẹp']);
     $this->backup = fn (User $user): array => json_decode((string) json_encode(app(UserBackup::class)->export($user)), true);
 });
 
@@ -48,6 +52,15 @@ test('restoring an older file without kids leaves the profiles alone', function 
     app(RestoreBackup::class)->handle($this->alice, $backup);
 
     expect(KidProfile::query()->sole()->id)->toBe($this->kid->id);
+});
+
+test('a file from before the school features can still be restored', function () {
+    $backup = ($this->backup)($this->alice);
+    $backup['kids'][0] = array_diff_key($backup['kids'][0], array_flip(['evening_reminder', 'weekly_report', 'school_break_until', 'timetable', 'homework', 'teacher_notes']));
+
+    app(RestoreBackup::class)->handle($this->alice, $backup);
+
+    expect(KidProfile::query()->sole()->weekly_report)->toBeTrue()->and(KidProfile::query()->sole()->homework()->count())->toBe(0);
 });
 
 test('a backup with broken kid data is rejected before anything is deleted', function (Closure $break) {
@@ -86,7 +99,7 @@ test('a backup with broken kid data is rejected before anything is deleted', fun
 test('deleting the account deletes everything about the kids', function () {
     $this->alice->delete();
 
-    foreach (['kid_profiles', 'kid_skills', 'kid_practice_sessions', 'kid_practice_questions', 'kid_review_items', 'kid_star_entries', 'kid_rewards', 'kid_reward_requests', 'kid_play_days'] as $table) {
+    foreach (['kid_timetable_days', 'kid_homework', 'kid_teacher_notes', 'kid_profiles', 'kid_skills', 'kid_practice_sessions', 'kid_practice_questions', 'kid_review_items', 'kid_star_entries', 'kid_rewards', 'kid_reward_requests', 'kid_play_days'] as $table) {
         $this->assertDatabaseEmpty($table);
     }
 });

@@ -141,4 +141,4 @@ test('a review of a switched off skill waits until the skill is back on', functi
 test('the last skill cannot be switched off', function () {
     app(SetKidSkill::class)->handle($this->kid, KidSkill::CongTru20, false);
     app(SetKidSkill::class)->handle($this->kid, KidSkill::CongTru100, false);
-})->throws(KidsActionException::class, 'Cần bật ít nhất một dạng toán');
+})->throws(KidsActionException::class, 'Cần bật ít nhất một dạng bài');

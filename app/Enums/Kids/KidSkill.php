@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Enums\Kids;
 
 /**
- * Dạng toán lớp 2 (document/11-goc-cua-con.md mục 4, D1–D8).
+ * Dạng bài con luyện: Toán lớp 2 (document/11-goc-cua-con.md mục 4, D1–D8) và Tiếng Việt (mục 10).
  */
 enum KidSkill: string
 {
@@ -17,6 +17,11 @@ enum KidSkill: string
     case CongTru1000 = 'cong_tru_1000';
     case DongHo = 'dong_ho';
     case LoiVan = 'loi_van';
+    case AmLN = 'l_n';
+    case AmChTr = 'ch_tr';
+    case AmSX = 's_x';
+    case HoiNga = 'hoi_nga';
+    case DienTu = 'dien_tu';
 
     /**
      * Bật sẵn cho hồ sơ mới (K8).
@@ -26,6 +31,14 @@ enum KidSkill: string
     public static function defaults(): array
     {
         return [self::CongTru20, self::CongTru100];
+    }
+
+    public function subject(): KidSubject
+    {
+        return match ($this) {
+            self::AmLN, self::AmChTr, self::AmSX, self::HoiNga, self::DienTu => KidSubject::TiengViet,
+            default => KidSubject::Toan,
+        };
     }
 
     public function label(): string
@@ -39,6 +52,11 @@ enum KidSkill: string
             self::CongTru1000 => 'Cộng, trừ trong phạm vi 1000',
             self::DongHo => 'Xem đồng hồ',
             self::LoiVan => 'Toán có lời văn',
+            self::AmLN => 'Chính tả: l hay n',
+            self::AmChTr => 'Chính tả: ch hay tr',
+            self::AmSX => 'Chính tả: s hay x',
+            self::HoiNga => 'Chính tả: dấu hỏi hay dấu ngã',
+            self::DienTu => 'Chọn từ điền vào câu',
         };
     }
 
@@ -53,6 +71,11 @@ enum KidSkill: string
             self::CongTru1000 => '345 + 128 · 473 − 128',
             self::DongHo => '3 giờ 15 phút · 7 giờ 30 phút',
             self::LoiVan => 'Mai có 8 cái kẹo, mẹ cho thêm 5 cái…',
+            self::AmLN => '…á cây · …ắng vàng',
+            self::AmChTr => '…ơi bóng · cây …e',
+            self::AmSX => '…ách vở · …e đạp',
+            self::HoiNga => 'vẽ tranh · ngủ trưa',
+            self::DienTu => 'Đàn cá … dưới nước.',
         };
     }
 }

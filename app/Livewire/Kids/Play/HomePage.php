@@ -24,6 +24,8 @@ class HomePage extends KidPage
         return view('livewire.kids.play.home-page', [
             'kid' => $kid,
             'stars' => $kid->starBalance(),
+            'homeworkCount' => $kid->homework()->whereNull('done_at')->count(),
+            'hasTimetable' => $kid->timetableDays()->exists(),
             'play' => $playTime->status($kid),
             'hasUnfinishedLesson' => $kid->practiceSessions()->whereNull('finished_at')->where('started_at', '>=', $today)->exists(),
         ]);

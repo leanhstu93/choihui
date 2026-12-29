@@ -31,3 +31,15 @@ Schedule::command('tasks:prune')
     ->dailyAt('03:00')
     ->timezone('Asia/Ho_Chi_Minh')
     ->withoutOverlapping();
+
+// Góc của con (document/11-goc-cua-con.md mục 10): nhắc soạn cặp buổi tối, báo cáo tối chủ nhật.
+Schedule::command('kids:send-evening-bag')
+    ->dailyAt('19:00')
+    ->timezone('Asia/Ho_Chi_Minh')
+    ->withoutOverlapping();
+
+Schedule::command('kids:send-weekly-report')
+    ->sundays()
+    ->at('20:00')
+    ->timezone('Asia/Ho_Chi_Minh')
+    ->withoutOverlapping();

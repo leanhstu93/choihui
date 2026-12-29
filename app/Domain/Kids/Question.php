@@ -7,8 +7,8 @@ namespace App\Domain\Kids;
 use InvalidArgumentException;
 
 /**
- * Một câu hỏi toán, dựng lại được hoàn toàn từ mã của nó (document/11-goc-cua-con.md mục 4):
- * "add:7:5", "sub:12:5", "mul:5:4", "div:20:5", "cmp:312:321", "clock:3:30", "word:2:add:7:5".
+ * Một câu hỏi, dựng lại được hoàn toàn từ mã của nó (document/11-goc-cua-con.md mục 4):
+ * "add:7:5", "sub:12:5", "mul:5:4", "div:20:5", "cmp:312:321", "clock:3:30", "word:2:add:7:5", "tv:l_n:12".
  */
 final readonly class Question
 {
@@ -43,7 +43,7 @@ final readonly class Question
     ];
 
     /**
-     * @param  'number'|'sign'|'clock'  $kind  Kiểu trả lời: gõ số, chọn dấu, chọn giờ
+     * @param  'number'|'sign'|'clock'|'choice'  $kind  Kiểu trả lời: gõ số, chọn dấu, chọn giờ, chọn từ
      * @param  list<string>  $choices
      */
     private function __construct(
@@ -71,6 +71,7 @@ final readonly class Question
             'cmp' => self::comparison($key, self::numbers($key, array_slice($parts, 1))),
             'clock' => self::clock($key, self::numbers($key, array_slice($parts, 1))),
             'word' => self::story($key, $parts),
+            'tv' => self::vietnamese($key, $parts),
             default => throw new InvalidArgumentException("Mã câu hỏi không hợp lệ: {$key}"),
         };
     }
@@ -209,6 +210,21 @@ final readonly class Question
             array_map(fn (array $time): string => self::clockLabel($time[0], $time[1]), $times),
             clock: "{$hour}:{$minute}",
         );
+    }
+
+    /**
+     * @param  list<string>  $parts
+     */
+    private static function vietnamese(string $key, array $parts): self
+    {
+        $skill = $parts[1] ?? '';
+        $item = count($parts) === 3 && ctype_digit($parts[2]) ? VietnameseBank::find($skill, (int) $parts[2]) : null;
+
+        if ($item === null) {
+            throw new InvalidArgumentException("Mã câu hỏi không hợp lệ: {$key}");
+        }
+
+        return new self($key, 'choice', $item['prompt'], $item['answer'], VietnameseBank::HINTS[$skill], $item['solution'], $item['choices']);
     }
 
     /**

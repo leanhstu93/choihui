@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Queries\Kids;
 
+use App\Models\Kids\KidHomework;
 use App\Models\Kids\KidPlayDay;
 use App\Models\Kids\KidPracticeQuestion;
 use App\Models\Kids\KidPracticeSession;
@@ -13,6 +14,8 @@ use App\Models\Kids\KidReward;
 use App\Models\Kids\KidRewardRequest;
 use App\Models\Kids\KidSkillSetting;
 use App\Models\Kids\KidStarEntry;
+use App\Models\Kids\KidTeacherNote;
+use App\Models\Kids\KidTimetableDay;
 use App\Models\User;
 
 /**
@@ -33,7 +36,7 @@ final class KidsBackup
             ->withoutGlobalScope(KidProfile::OWNER_SCOPE)
             ->where('user_id', $user->id)
             ->with([
-                'skills' => $unscoped, 'reviewItems' => $unscoped, 'starEntries' => $unscoped, 'playDays' => $unscoped, 'rewards' => $unscoped, 'rewardRequests' => $unscoped,
+                'skills' => $unscoped, 'reviewItems' => $unscoped, 'starEntries' => $unscoped, 'playDays' => $unscoped, 'rewards' => $unscoped, 'rewardRequests' => $unscoped, 'timetableDays' => $unscoped, 'homework' => $unscoped, 'teacherNotes' => $unscoped,
                 'practiceSessions' => fn ($query) => $query->withoutGlobalScope(KidProfile::OWNER_SCOPE)->whereNotNull('finished_at')->orderBy('finished_at')->orderBy('id'),
                 'practiceSessions.questions' => $unscoped,
             ])
@@ -43,6 +46,12 @@ final class KidsBackup
                 'grade' => $kid->grade,
                 'avatar' => $kid->avatar,
                 'play_minutes_per_day' => $kid->play_minutes_per_day,
+                'evening_reminder' => $kid->evening_reminder,
+                'weekly_report' => $kid->weekly_report,
+                'school_break_until' => $kid->school_break_until?->toDateString(),
+                'timetable' => $kid->timetableDays->sortBy('weekday')->map(fn (KidTimetableDay $row): array => ['weekday' => $row->weekday, 'morning' => $row->morning, 'afternoon' => $row->afternoon, 'bring' => $row->bring])->values()->all(),
+                'homework' => $kid->homework->sortBy('id')->map(fn (KidHomework $row): array => ['title' => $row->title, 'due_on' => $row->due_on->toDateString(), 'done_at' => $row->done_at?->format('Y-m-d H:i:s')])->values()->all(),
+                'teacher_notes' => $kid->teacherNotes->sortBy('id')->map(fn (KidTeacherNote $row): array => ['noted_on' => $row->noted_on->toDateString(), 'kind' => $row->kind->value, 'content' => $row->content])->values()->all(),
                 'skills' => $kid->skills->sortBy('id')->map(fn (KidSkillSetting $row): array => ['skill' => $row->skill->value, 'enabled' => $row->enabled])->values()->all(),
                 'sessions' => $kid->practiceSessions->map(fn (KidPracticeSession $session): array => [
                     'started_at' => $session->started_at->format('Y-m-d H:i:s'),

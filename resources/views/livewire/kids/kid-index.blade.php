@@ -2,7 +2,7 @@
     <div class="flex items-center justify-between gap-3">
         <div>
             <h1 class="text-xl font-semibold">Góc của con</h1>
-            <p class="text-sm text-gray-500">Luyện Toán mỗi ngày, nhận sao, đổi quà</p>
+            <p class="text-sm text-gray-500">Học mỗi ngày một chút, nhận sao, đổi quà</p>
         </div>
         @if ($kids->isNotEmpty() && $kids->count() < \App\Models\Kids\KidProfile::MAX_PER_USER)
             <a href="{{ route('kids.create') }}" wire:navigate class="shrink-0 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800">+ Thêm bé</a>
@@ -15,7 +15,7 @@
             <h2 class="mt-3 text-lg font-semibold">Tạo góc riêng cho con</h2>
             <p class="mx-auto mt-1 max-w-md text-sm text-gray-600">Mỗi ngày 10 câu Toán lớp 2, làm đúng được sao, đủ sao thì đổi quà bố mẹ đặt. Học xong con được chơi một lúc.</p>
             <ol class="mx-auto mt-5 grid max-w-md gap-2 text-left text-sm sm:grid-cols-3 sm:text-center">
-                @foreach (['🐰' => 'Tạo hồ sơ', '✏️' => 'Chọn dạng toán con đã học', '🎁' => 'Đặt phần thưởng'] as $icon => $label)
+                @foreach (['🐰' => 'Tạo hồ sơ', '✏️' => 'Chọn dạng bài con đã học', '🎁' => 'Đặt phần thưởng'] as $icon => $label)
                     <li class="flex items-center gap-3 rounded-xl border border-gray-200 px-3 py-3 sm:flex-col sm:gap-1"><span class="text-2xl" aria-hidden="true">{{ $icon }}</span><span>{{ $loop->iteration }}. {{ $label }}</span></li>
                 @endforeach
             </ol>

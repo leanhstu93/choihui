@@ -1,7 +1,7 @@
 <div class="flex flex-1 flex-col gap-4" wire:ignore
      x-data="kidPractice({{ \Illuminate\Support\Js::from(['questions' => $questions, 'answerUrl' => route('kids.play.answer', $practiceSessionId), 'name' => $kid->nickname]) }})"
      x-on:keydown.window="onKey($event)">
-    <x-kids.top-bar title="Học Toán">
+    <x-kids.top-bar :title="'Học '.$subject->label()">
         <button type="button" x-on:click="toggleSound()" class="flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-2xl shadow-sm" x-bind:aria-pressed="sound" aria-label="Âm thanh"><span x-text="sound ? '🔔' : '🔕'">🔔</span></button>
     </x-kids.top-bar>
 
@@ -47,7 +47,7 @@
                 </template>
 
                 <template x-if="! question.story && ! question.clock">
-                    <p class="whitespace-nowrap text-5xl font-bold tabular-nums sm:text-6xl"><span x-text="question.prompt"></span><span x-show="question.kind === 'number'"> = ?</span></p>
+                    <p class="font-bold" x-bind:class="question.kind === 'choice' ? 'text-4xl leading-snug' : 'whitespace-nowrap text-5xl tabular-nums sm:text-6xl'"><span x-text="question.prompt"></span><span x-show="question.kind === 'number'"> = ?</span></p>
                 </template>
 
                 {{-- Gợi ý sau lần sai đầu --}}
@@ -102,7 +102,7 @@
                 <template x-if="! feedback && question.kind !== 'number'">
                     <div class="grid gap-3" x-bind:class="question.kind === 'sign' ? 'grid-cols-3' : 'grid-cols-1 sm:grid-cols-2'">
                         <template x-for="choice in question.choices" x-bind:key="choice">
-                            <button type="button" x-on:click="submit(choice)" x-bind:disabled="busy" class="min-h-20 rounded-3xl bg-white px-3 font-bold shadow-sm active:bg-sky-200" x-bind:class="question.kind === 'sign' ? 'text-5xl' : 'text-2xl'" x-text="choice" x-bind:aria-label="{ '<': 'bé hơn', '=': 'bằng', '>': 'lớn hơn' }[choice] ?? choice"></button>
+                            <button type="button" x-on:click="submit(choice)" x-bind:disabled="busy" class="min-h-20 rounded-3xl bg-white px-3 font-bold shadow-sm active:bg-sky-200" x-bind:class="question.kind === 'sign' ? 'text-5xl' : (choice.length <= 2 ? 'text-4xl' : 'text-2xl')" x-text="choice" x-bind:aria-label="{ '<': 'bé hơn', '=': 'bằng', '>': 'lớn hơn' }[choice] ?? choice"></button>
                         </template>
                     </div>
                 </template>
@@ -121,7 +121,7 @@
             <p class="rounded-2xl bg-amber-100 px-4 py-3 text-xl font-semibold text-amber-950" x-show="summary.weekly > 0">🏅 Con học đủ 5 ngày trong tuần, thưởng thêm <span x-text="summary.weekly"></span> sao!</p>
             <p class="text-lg text-slate-700">Con đang có <strong x-text="summary.balance"></strong> sao.</p>
             <div class="grid gap-3 sm:grid-cols-2">
-                <a href="{{ route('kids.play.practice') }}" class="flex h-16 items-center justify-center rounded-2xl bg-emerald-700 text-xl font-bold text-white">✏️ Làm thêm bài</a>
+                <a href="{{ route('kids.play.subjects') }}" class="flex h-16 items-center justify-center rounded-2xl bg-emerald-700 text-xl font-bold text-white">✏️ Làm thêm bài</a>
                 <a href="{{ route('kids.play.home') }}" class="flex h-16 items-center justify-center rounded-2xl bg-violet-700 text-xl font-bold text-white">🎮 Chơi, đổi quà</a>
             </div>
         </section>

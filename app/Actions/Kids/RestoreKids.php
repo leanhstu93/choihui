@@ -6,10 +6,12 @@ namespace App\Actions\Kids;
 
 use App\Domain\Kids\LessonPlanner;
 use App\Domain\Kids\Question;
+use App\Enums\Kids\KidNoteKind;
 use App\Enums\Kids\KidRequestStatus;
 use App\Enums\Kids\KidSkill;
 use App\Enums\Kids\KidStarKind;
 use App\Exceptions\KidsActionException;
+use App\Models\Kids\KidHomework;
 use App\Models\Kids\KidPlayDay;
 use App\Models\Kids\KidPracticeQuestion;
 use App\Models\Kids\KidPracticeSession;
@@ -19,6 +21,8 @@ use App\Models\Kids\KidReward;
 use App\Models\Kids\KidRewardRequest;
 use App\Models\Kids\KidSkillSetting;
 use App\Models\Kids\KidStarEntry;
+use App\Models\Kids\KidTeacherNote;
+use App\Models\Kids\KidTimetableDay;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -43,6 +47,19 @@ final class RestoreKids
             'kids.*.grade' => ['required', 'integer', 'min:1', 'max:5'],
             'kids.*.avatar' => ['required', Rule::in(array_keys(KidProfile::AVATARS))],
             'kids.*.play_minutes_per_day' => ['required', 'integer', 'min:0', 'max:60'],
+            // Các khóa thêm sau bản đầu tiên: file cũ không có thì bỏ qua.
+            'kids.*.evening_reminder' => ['sometimes', 'boolean'],
+            'kids.*.weekly_report' => ['sometimes', 'boolean'],
+            'kids.*.school_break_until' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            'kids.*.timetable' => ['sometimes', 'array', 'max:7'],
+            'kids.*.timetable.*.weekday' => ['required', 'integer', 'min:1', 'max:7'],
+            'kids.*.timetable.*.morning' => ['present', 'array', 'list', 'max:'.KidTimetableDay::MAX_SUBJECTS],
+            'kids.*.timetable.*.morning.*' => ['string', 'max:40'],
+            'kids.*.timetable.*.afternoon' => ['present', 'array', 'list', 'max:'.KidTimetableDay::MAX_SUBJECTS],
+            'kids.*.timetable.*.afternoon.*' => ['string', 'max:40'],
+            'kids.*.timetable.*.bring' => ['nullable', 'string', 'max:200'],
+            'kids.*.homework' => ['sometimes', 'array', 'max:10000'],
+            'kids.*.teacher_notes' => ['sometimes', 'array', 'max:10000'],
             'kids.*.skills' => ['present', 'array', 'max:'.count(KidSkill::cases())],
             'kids.*.skills.*.skill' => ['required', Rule::enum(KidSkill::class)],
             'kids.*.skills.*.enabled' => ['required', 'boolean'],
@@ -88,12 +105,20 @@ final class RestoreKids
                 $this->failWhenInvalid(Validator::make((array) $day, ['played_on' => ['required', 'date_format:Y-m-d'], 'seconds' => ['required', 'integer', 'min:0', 'max:65535']]), $position);
             }
 
+            foreach ($kid['homework'] ?? [] as $homework) {
+                $this->failWhenInvalid(Validator::make((array) $homework, ['title' => ['required', 'string', 'max:200'], 'due_on' => ['required', 'date_format:Y-m-d'], 'done_at' => ['nullable', $dateTime]]), $position);
+            }
+
+            foreach ($kid['teacher_notes'] ?? [] as $note) {
+                $this->failWhenInvalid(Validator::make((array) $note, ['noted_on' => ['required', 'date_format:Y-m-d'], 'kind' => ['required', Rule::enum(KidNoteKind::class)], 'content' => ['required', 'string', 'max:1000']]), $position);
+            }
+
             if (array_sum(array_column($kid['stars'], 'amount')) < 0) {
                 throw new KidsActionException($position.'tổng số sao bị âm.');
             }
 
-            foreach (['skills' => 'skill', 'reviews' => 'fact_key', 'stars' => 'source_key', 'play_days' => 'played_on'] as $list => $column) {
-                $values = array_column($kid[$list], $column);
+            foreach (['skills' => 'skill', 'reviews' => 'fact_key', 'stars' => 'source_key', 'play_days' => 'played_on', 'timetable' => 'weekday'] as $list => $column) {
+                $values = array_column($kid[$list] ?? [], $column);
 
                 if (count($values) !== count(array_unique($values))) {
                     throw new KidsActionException($position.'có dòng bị trùng.');
@@ -101,7 +126,7 @@ final class RestoreKids
             }
 
             if (! in_array(true, array_column($kid['skills'], 'enabled'), false)) {
-                throw new KidsActionException($position.'chưa bật dạng toán nào.');
+                throw new KidsActionException($position.'chưa bật dạng bài nào.');
             }
         }
     }
@@ -118,9 +143,21 @@ final class RestoreKids
             KidProfile::query()->withoutGlobalScope(KidProfile::OWNER_SCOPE)->where('user_id', $user->id)->delete();
 
             foreach ($kids as $kid) {
-                $profile = (new KidProfile)->forceFill(['user_id' => $user->id] + array_intersect_key($kid, array_flip(['nickname', 'grade', 'avatar', 'play_minutes_per_day'])));
+                $profile = (new KidProfile)->forceFill(['user_id' => $user->id] + array_intersect_key($kid, array_flip(['nickname', 'grade', 'avatar', 'play_minutes_per_day', 'evening_reminder', 'weekly_report', 'school_break_until'])));
                 $profile->save();
                 $owner = ['user_id' => $user->id, 'kid_profile_id' => $profile->id];
+
+                foreach ($kid['timetable'] ?? [] as $row) {
+                    (new KidTimetableDay)->forceFill($owner + ['weekday' => $row['weekday'], 'morning' => $row['morning'], 'afternoon' => $row['afternoon'], 'bring' => $row['bring'] ?? null])->save();
+                }
+
+                foreach ($kid['homework'] ?? [] as $row) {
+                    (new KidHomework)->forceFill($owner + ['title' => $row['title'], 'due_on' => $row['due_on'], 'done_at' => $row['done_at'] ?? null])->save();
+                }
+
+                foreach ($kid['teacher_notes'] ?? [] as $row) {
+                    (new KidTeacherNote)->forceFill($owner + ['noted_on' => $row['noted_on'], 'kind' => $row['kind'], 'content' => $row['content']])->save();
+                }
 
                 foreach ($kid['skills'] as $row) {
                     (new KidSkillSetting)->forceFill($owner + array_intersect_key($row, array_flip(['skill', 'enabled'])))->save();
@@ -167,6 +204,7 @@ final class RestoreKids
         ], $data['questions']);
 
         $session = (new KidPracticeSession)->forceFill($owner + [
+            'subject' => KidSkill::from($data['questions'][0][0])->subject(),
             'started_at' => $data['started_at'],
             'finished_at' => $data['finished_at'],
             'finished_on' => substr($data['finished_at'], 0, 10),

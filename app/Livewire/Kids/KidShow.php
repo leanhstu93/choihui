@@ -57,6 +57,7 @@ class KidShow extends ParentPage
             'days' => $results->lastSevenDays($kid),
             'play' => $playTime->status($kid),
             'requests' => $kid->rewardRequests()->where('status', KidRequestStatus::Cho)->oldest()->get(),
+            'homeworkCount' => $kid->homework()->whereNull('done_at')->count(),
             'hasRewards' => $kid->rewards()->whereNull('hidden_at')->exists(),
             'enabledSkills' => $kid->enabledSkills(),
         ]);

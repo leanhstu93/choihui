@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models\Kids;
 
+use App\Enums\Kids\KidSubject;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Collection;
@@ -14,13 +15,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * Một lượt luyện 10 câu (K7).
  *
  * @property string $kid_profile_id
+ * @property KidSubject $subject
  * @property CarbonImmutable $started_at
  * @property CarbonImmutable|null $finished_at
  * @property CarbonImmutable|null $finished_on
  * @property int|null $first_try_correct
  * @property-read Collection<int, KidPracticeQuestion> $questions
  */
-#[Fillable(['started_at'])]
+#[Fillable(['started_at', 'subject'])]
 class KidPracticeSession extends KidModel
 {
     /**
@@ -29,6 +31,7 @@ class KidPracticeSession extends KidModel
     protected function casts(): array
     {
         return [
+            'subject' => KidSubject::class,
             'started_at' => 'immutable_datetime',
             'finished_at' => 'immutable_datetime',
             'finished_on' => 'immutable_date',

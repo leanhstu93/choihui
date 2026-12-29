@@ -27,7 +27,7 @@
         </fieldset>
 
         <div class="grid gap-4 sm:grid-cols-2">
-            <x-field label="Lớp" name="grade" hint="Bài luyện hiện có là Toán lớp 2.">
+            <x-field label="Lớp" name="grade" hint="Bài luyện hiện có dành cho lớp 2.">
                 <select id="grade" wire:model="grade" class="{{ $inputClass }}">
                     @for ($option = 1; $option <= 5; $option++) <option value="{{ $option }}">Lớp {{ $option }}</option> @endfor
                 </select>

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Models\Kids;
 
 use App\Enums\Kids\KidSkill;
+use App\Enums\Kids\KidSubject;
+use Carbon\CarbonImmutable;
 use Database\Factories\Kids\KidProfileFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Collection;
@@ -18,6 +20,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $grade
  * @property string $avatar
  * @property int $play_minutes_per_day
+ * @property bool $evening_reminder
+ * @property bool $weekly_report
+ * @property CarbonImmutable|null $school_break_until
+ * @property CarbonImmutable|null $evening_reminded_on
+ * @property CarbonImmutable|null $weekly_reported_on
  * @property-read Collection<int, KidSkillSetting> $skills
  */
 #[Fillable(['nickname', 'grade', 'avatar', 'play_minutes_per_day'])]
@@ -36,6 +43,8 @@ class KidProfile extends KidModel
     protected $attributes = [
         'grade' => 2,
         'play_minutes_per_day' => 15,
+        'evening_reminder' => true,
+        'weekly_report' => true,
     ];
 
     /**
@@ -46,6 +55,11 @@ class KidProfile extends KidModel
         return [
             'grade' => 'integer',
             'play_minutes_per_day' => 'integer',
+            'evening_reminder' => 'boolean',
+            'weekly_report' => 'boolean',
+            'school_break_until' => 'immutable_date',
+            'evening_reminded_on' => 'immutable_date',
+            'weekly_reported_on' => 'immutable_date',
         ];
     }
 
@@ -111,15 +125,49 @@ class KidProfile extends KidModel
     }
 
     /**
-     * Các dạng toán đang bật, theo thứ tự D1–D8.
+     * Các dạng bài đang bật theo thứ tự trong enum, của một môn hoặc mọi môn.
      *
      * @return list<KidSkill>
      */
-    public function enabledSkills(): array
+    public function enabledSkills(?KidSubject $subject = null): array
     {
         $enabled = $this->skills->where('enabled', true)->pluck('skill')->all();
 
-        return array_values(array_filter(KidSkill::cases(), fn (KidSkill $skill): bool => in_array($skill, $enabled, true)));
+        return array_values(array_filter(KidSkill::cases(), fn (KidSkill $skill): bool => in_array($skill, $enabled, true) && ($subject === null || $skill->subject() === $subject)));
+    }
+
+    /**
+     * Các môn có ít nhất một dạng đang bật.
+     *
+     * @return list<KidSubject>
+     */
+    public function subjects(): array
+    {
+        return array_values(array_filter(KidSubject::cases(), fn (KidSubject $subject): bool => $this->enabledSkills($subject) !== []));
+    }
+
+    /**
+     * @return HasMany<KidTimetableDay, $this>
+     */
+    public function timetableDays(): HasMany
+    {
+        return $this->hasMany(KidTimetableDay::class);
+    }
+
+    /**
+     * @return HasMany<KidHomework, $this>
+     */
+    public function homework(): HasMany
+    {
+        return $this->hasMany(KidHomework::class);
+    }
+
+    /**
+     * @return HasMany<KidTeacherNote, $this>
+     */
+    public function teacherNotes(): HasMany
+    {
+        return $this->hasMany(KidTeacherNote::class);
     }
 
     public function starBalance(): int

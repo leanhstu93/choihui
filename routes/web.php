@@ -39,6 +39,7 @@ use App\Livewire\Kids\KidForm;
 use App\Livewire\Kids\KidIndex;
 use App\Livewire\Kids\KidResultsPage;
 use App\Livewire\Kids\KidRewardsPage;
+use App\Livewire\Kids\KidSchoolPage;
 use App\Livewire\Kids\KidShow;
 use App\Livewire\Kids\KidSkillsPage;
 use App\Livewire\Kids\Play\ExitPage as KidExitPage;
@@ -46,6 +47,8 @@ use App\Livewire\Kids\Play\GamePage as KidGamePage;
 use App\Livewire\Kids\Play\HomePage as KidHomePage;
 use App\Livewire\Kids\Play\PracticePage as KidPracticePage;
 use App\Livewire\Kids\Play\RewardShop as KidRewardShop;
+use App\Livewire\Kids\Play\SchoolPage as KidPlaySchoolPage;
+use App\Livewire\Kids\Play\SubjectPage as KidSubjectPage;
 use App\Livewire\Members\MemberIndex;
 use App\Livewire\Members\MemberShow;
 use App\Livewire\NetWorth\NetWorthPage;
@@ -96,7 +99,9 @@ Route::middleware('auth')->group(function () {
     // giữa bài (K6). ConfineToKidMode cho qua đúng các route tên kids.play.*.
     Route::middleware('kid')->prefix('be')->name('kids.play.')->group(function () {
         Route::get('/', KidHomePage::class)->name('home');
-        Route::get('hoc', KidPracticePage::class)->name('practice');
+        Route::get('hoc', KidSubjectPage::class)->name('subjects');
+        Route::get('hoc/{subject}', KidPracticePage::class)->name('practice');
+        Route::get('di-hoc', KidPlaySchoolPage::class)->name('school');
         Route::get('choi', KidGamePage::class)->name('game');
         Route::get('doi-qua', KidRewardShop::class)->name('rewards');
         Route::get('thoat', KidExitPage::class)->name('exit');
@@ -198,7 +203,8 @@ Route::middleware('auth')->group(function () {
             Route::get('them', KidForm::class)->name('create');
             Route::get('{kidProfile}', KidShow::class)->name('show');
             Route::get('{kidProfile}/sua', KidForm::class)->name('edit');
-            Route::get('{kidProfile}/dang-toan', KidSkillsPage::class)->name('skills');
+            Route::get('{kidProfile}/dang-bai', KidSkillsPage::class)->name('skills');
+            Route::get('{kidProfile}/o-lop', KidSchoolPage::class)->name('school');
             Route::get('{kidProfile}/ket-qua', KidResultsPage::class)->name('results');
             Route::get('{kidProfile}/phan-thuong', KidRewardsPage::class)->name('rewards');
         });

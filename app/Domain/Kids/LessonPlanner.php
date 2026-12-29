@@ -36,7 +36,7 @@ final readonly class LessonPlanner
     public function plan(array $dueReviews, array $enabled, array $accuracy): array
     {
         if ($enabled === []) {
-            throw new InvalidArgumentException('Phải bật ít nhất một dạng toán.');
+            throw new InvalidArgumentException('Phải bật ít nhất một dạng bài.');
         }
 
         $lesson = [];

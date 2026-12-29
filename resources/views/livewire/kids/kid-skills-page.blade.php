@@ -8,8 +8,15 @@
 
     @if ($actionError) <p class="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900" role="alert">{{ $actionError }}</p> @endif
 
+    @foreach ($subjects as $subject)
+    <section class="space-y-2">
+    <h3 class="px-1 text-sm font-semibold text-gray-600">{{ $subject->icon() }} {{ $subject->label() }}</h3>
+    @if ($subject === \App\Enums\Kids\KidSubject::TiengViet)
+        <p class="px-1 text-sm text-gray-500">Câu hỏi do app tự soạn. Bạn bấm "Xem trước" để duyệt rồi hãy bật cho con.</p>
+    @endif
     <ul class="divide-y divide-gray-100 rounded-2xl bg-white shadow-sm">
         @foreach ($skills as $skill)
+            @continue($skill->subject() !== $subject)
             @php
                 $isOn = in_array($skill, $enabled, true);
                 $row = $bySkill[$skill->value] ?? null;
@@ -23,9 +30,21 @@
                     </span>
                     <span @class(['relative h-7 w-12 shrink-0 rounded-full transition', 'bg-emerald-700' => $isOn, 'bg-gray-300' => ! $isOn]) aria-hidden="true"><span @class(['absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all', 'left-[1.375rem]' => $isOn, 'left-0.5' => ! $isOn])></span></span>
                 </button>
+                @if ($subject !== \App\Enums\Kids\KidSubject::Toan)
+                    <div class="px-4 pb-3">
+                        <button type="button" wire:click="togglePreview('{{ $skill->value }}')" aria-expanded="{{ $previewSkill === $skill->value ? 'true' : 'false' }}" class="py-1 text-sm font-medium text-emerald-700">{{ $previewSkill === $skill->value ? 'Đóng' : 'Xem trước câu hỏi' }}</button>
+                        @if ($previewSkill === $skill->value)
+                            <ol class="mt-1 grid gap-x-4 gap-y-1 text-sm text-gray-700 sm:grid-cols-2">
+                                @foreach ($preview as $solution) <li>{{ $loop->iteration }}. {{ $solution }}</li> @endforeach
+                            </ol>
+                        @endif
+                    </div>
+                @endif
             </li>
         @endforeach
     </ul>
+    </section>
+    @endforeach
 
     @if ($step > 0)
         <a href="{{ route('kids.rewards', [$kid, 'buoc' => 3]) }}" wire:navigate class="block w-full rounded-lg bg-emerald-700 py-3 text-center text-sm font-semibold text-white">Tiếp tục</a>

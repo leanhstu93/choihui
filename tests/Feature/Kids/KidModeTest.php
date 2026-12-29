@@ -58,8 +58,8 @@ test('every other page leads back to the kid page', function (string $path) {
 })->with(['/', '/gui-file', '/lich-am', '/chinh-sach', '/unlock', '/settings', '/tong-tai-san', '/viec-can-lam', '/goc-cua-con', '/quan-tri', '/login', '/register', '/profile', '/confirm-password']);
 
 test('the kid pages stay open without a PIN prompt', function (string $route) {
-    $this->withCookie(ConfineToKidMode::COOKIE, $this->cookie)->get(route($route))->assertOk();
-})->with(['kids.play.home', 'kids.play.practice', 'kids.play.game', 'kids.play.rewards', 'kids.play.exit']);
+    $this->withCookie(ConfineToKidMode::COOKIE, $this->cookie)->get(route($route, $route === 'kids.play.practice' ? 'toan' : []))->assertOk();
+})->with(['kids.play.home', 'kids.play.practice', 'kids.play.school', 'kids.play.game', 'kids.play.rewards', 'kids.play.exit']);
 
 test('other requests than page loads are refused', function () {
     $this->withCookie(ConfineToKidMode::COOKIE, $this->cookie);

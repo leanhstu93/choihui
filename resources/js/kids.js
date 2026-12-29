@@ -7,7 +7,7 @@ const REQUEST_TIMEOUT = 15000;
 const PING_INTERVAL = 15000;
 const OVERTIME_SECONDS = 120;
 const SOUND_KEY = 'kids-sound';
-const PRAISES = ['Đúng rồi!', 'Con tính đúng rồi!', 'Chính xác!', 'Con làm cẩn thận lắm!'];
+const PRAISES = ['Đúng rồi!', 'Con làm đúng rồi!', 'Chính xác!', 'Con làm cẩn thận lắm!'];
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -245,6 +245,26 @@ document.addEventListener('alpine:init', () => {
 
             try {
                 localStorage.setItem(SOUND_KEY, this.sound ? 'on' : 'off');
+            } catch {}
+        },
+    }));
+
+    // Soạn cặp: nhớ trên máy những thứ con đã bỏ vào cặp cho đúng ngày đó.
+    window.Alpine.data('kidBag', (id) => ({
+        packed: [],
+
+        init() {
+            try {
+                const saved = JSON.parse(localStorage.getItem('kids-bag') ?? '{}');
+                this.packed = saved.id === id ? saved.packed : [];
+            } catch {}
+        },
+
+        toggle(index) {
+            this.packed = this.packed.includes(index) ? this.packed.filter((other) => other !== index) : [...this.packed, index];
+
+            try {
+                localStorage.setItem('kids-bag', JSON.stringify({ id, packed: this.packed }));
             } catch {}
         },
     }));

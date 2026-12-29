@@ -10,7 +10,7 @@ use App\Models\Kids\KidProfile;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Bật hoặc tắt một dạng toán; luôn còn ít nhất một dạng bật (K8, mục 4).
+ * Bật hoặc tắt một dạng bài; luôn còn ít nhất một dạng bật (K8, mục 4).
  */
 final class SetKidSkill
 {
@@ -20,7 +20,7 @@ final class SetKidSkill
             StarLedger::lock($profile->id);
 
             if (! $enabled && $profile->skills()->where('enabled', true)->where('skill', '!=', $skill)->doesntExist()) {
-                throw new KidsActionException('Cần bật ít nhất một dạng toán để con có bài làm.');
+                throw new KidsActionException('Cần bật ít nhất một dạng bài để con có bài làm.');
             }
 
             $profile->skills()->updateOrCreate(['skill' => $skill], ['enabled' => $enabled]);

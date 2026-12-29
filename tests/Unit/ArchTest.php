@@ -44,6 +44,6 @@ arch('the kids module does not use the other books')
 arch('the other books do not use the kids module')
     ->expect(['App\Domain\Kids', 'App\Actions\Kids', 'App\Queries\Kids', 'App\Models\Kids', 'App\Livewire\Kids', 'App\Exceptions\KidsActionException'])
     ->toOnlyBeUsedIn([
-        'App\Domain\Kids', 'App\Actions\Kids', 'App\Queries\Kids', 'App\Models\Kids', 'App\Livewire\Kids', 'App\Policies\Kids', 'App\Http\Controllers\Kids', 'App\Http\Requests\Kids', 'App\Http\Middleware\Kids',
+        'App\Domain\Kids', 'App\Actions\Kids', 'App\Queries\Kids', 'App\Models\Kids', 'App\Livewire\Kids', 'App\Policies\Kids', 'App\Mail\Kids', 'App\Console\Commands\Kids', 'App\Http\Controllers\Kids', 'App\Http\Requests\Kids', 'App\Http\Middleware\Kids',
         'App\Actions\Backup\RestoreBackup', 'App\Queries\UserBackup', 'Database\Factories\Kids',
     ]);
