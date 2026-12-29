@@ -8,6 +8,7 @@ use App\Domain\Kids\SampleTests;
 use App\Domain\Kids\TestPaste;
 use App\Domain\Kids\TestQuestion;
 use App\Enums\Kids\KidTestSubject;
+use App\Enums\Kids\KidTestType;
 use App\Exceptions\KidsActionException;
 use App\Models\Kids\KidProfile;
 use App\Models\Kids\KidTest;
@@ -81,7 +82,7 @@ final class SaveKidTest
     public function setAnswer(KidTest $test, string $questionId, int $option): void
     {
         $this->change($test, fn (array $rows): array => array_map(
-            fn (array $row): array => $row['id'] === $questionId && isset($row['options'][$option]) ? ['answer' => $row['options'][$option]] + $row : $row,
+            fn (array $row): array => $row['id'] === $questionId && KidTestType::from($row['type'])->isChoice() && isset($row['options'][$option]) ? ['answer' => $row['options'][$option]] + $row : $row,
             $rows,
         ));
     }

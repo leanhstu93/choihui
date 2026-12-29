@@ -20,6 +20,7 @@ final class SampleTests
     {
         return [
             'tin_hoc_2_hk1' => ['title' => 'Tin học lớp 2: ôn cuối kỳ 1', 'subject' => KidTestSubject::TinHoc],
+            'tieng_anh_2_viet' => ['title' => 'Tiếng Anh lớp 2: luyện viết', 'subject' => KidTestSubject::TiengAnh],
             'tieng_anh_2_hk1' => ['title' => 'Tiếng Anh lớp 2: ôn cuối kỳ 1', 'subject' => KidTestSubject::TiengAnh],
         ];
     }
@@ -32,6 +33,7 @@ final class SampleTests
         return match ($key) {
             'tin_hoc_2_hk1' => self::computing(),
             'tieng_anh_2_hk1' => self::english(),
+            'tieng_anh_2_viet' => self::writing(),
             default => [],
         };
     }
@@ -140,6 +142,54 @@ final class SampleTests
         }
 
         return $questions;
+    }
+
+    /**
+     * Các dạng phải viết, xếp và nối (mục 14).
+     *
+     * @return list<TestQuestion>
+     */
+    private static function writing(): array
+    {
+        $rows = [];
+
+        foreach ([
+            ['✏️', 'pencil', 'pencil = bút chì, có chữ n ở giữa: pen-cil.'],
+            ['🐱', 'kitten', 'kitten = mèo con, có hai chữ t.'],
+            ['🍕', 'pizza', 'pizza có hai chữ z.'],
+            ['🏐', 'volleyball', 'volleyball = bóng chuyền, có hai lần hai chữ l.'],
+        ] as [$picture, $word, $explain]) {
+            $rows[] = ['type' => 'xep_chu', 'picture' => $picture, 'answer' => $word, 'explain' => $explain, 'tag' => 'chính tả'];
+        }
+
+        foreach ([
+            ['🏖️', 'sand', 'sand = cát, cuối từ là chữ d.'], ['🪁', 'kite', 'kite = con diều, cuối từ có chữ e.'],
+            ['🦊', 'fox', 'fox = con cáo.'], ['🌈', 'rainbow', 'rainbow = rain (mưa) + bow (cánh cung).'],
+        ] as [$picture, $word, $explain]) {
+            $rows[] = ['type' => 'go_tu', 'picture' => $picture, 'listen' => true, 'answer' => $word, 'explain' => $explain, 'tag' => 'chính tả'];
+        }
+
+        foreach ([
+            ["Is it a kite?\nYes, ___.", '🪁', 'it is', 'Hỏi Is it…? thì trả lời Yes, it is.'],
+            ["Can you see a river?\nYes, ___.", '🏞️', 'I can', 'Hỏi Can you…? thì trả lời Yes, I can.'],
+            ["Is there an ox?\nNo, ___.", '🦊', "there isn't", "Hỏi Is there…? thì trả lời No, there isn't."],
+        ] as [$prompt, $picture, $answer, $explain]) {
+            $rows[] = ['type' => 'go_tu', 'prompt' => $prompt, 'picture' => $picture, 'answer' => $answer, 'explain' => $explain, 'tag' => 'câu trả lời Yes / No'];
+        }
+
+        foreach ([
+            ['may I go out?', 'May I…? = Con xin phép…'], ["there's a fox.", "There's a… = Có một…"], ['is there an ox?', 'Câu hỏi thì Is đứng đầu.'],
+            ['pass me the juice, please.', 'Pass me… = Đưa giúp tôi…'], ["she's flying a kite.", "She's + việc đang làm."],
+        ] as [$sentence, $explain]) {
+            $rows[] = ['type' => 'xep_cau', 'answer' => $sentence, 'explain' => $explain, 'tag' => 'trật tự câu'];
+        }
+
+        $rows[] = ['type' => 'noi', 'lefts' => ['🐂', '🦊', '📦', '🐱'], 'options' => ['ox', 'fox', 'box', 'kitten', 'kite'], 'answer' => "ox\nfox\nbox\nkitten", 'explain' => 'kite là con diều, không có trong hình.', 'tag' => 'ox-fox-box'];
+        $rows[] = ['type' => 'noi', 'prompt' => 'Con nối câu hỏi với câu trả lời', 'lefts' => ['Can you draw a van?', 'Is it a square?', 'What can you see?'], 'options' => ["No, I can't.", 'Yes, it is.', 'I can see a road.'], 'answer' => "No, I can't.\nYes, it is.\nI can see a road.", 'explain' => 'Hỏi Can you thì trả lời I can / I can\'t. Hỏi Is it thì trả lời it is / it isn\'t.', 'tag' => 'câu trả lời Yes / No'];
+        $rows[] = ['type' => 'noi', 'listen' => true, 'prompt' => 'Con nghe rồi chọn hình nhé', 'lefts' => ["It's a kite.", "It's a kitten.", "It's a river.", "It's a van."], 'options' => ['🪁', '🐱', '🏞️', '🚐'], 'answer' => "🪁\n🐱\n🏞️\n🚐", 'explain' => 'kite và kitten nghe gần giống nhau.', 'tag' => 'kite-kitten'];
+        $rows[] = ['type' => 'dien_tu', 'lefts' => ['I like eating ___.', "She's flying a ___.", 'There\'s a ___ in the sky.', 'I am drinking ___.'], 'options' => ['pasta', 'kite', 'rainbow', 'juice', 'bike'], 'answer' => "pasta\nkite\nrainbow\njuice", 'explain' => 'bike là từ thừa.', 'tag' => 'từ vựng'];
+
+        return array_map(TestQuestion::fromArray(...), $rows);
     }
 
     /**

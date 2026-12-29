@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Queries\Kids;
 
+use App\Domain\Kids\TestQuestion;
 use App\Models\Kids\KidProfile;
 
 /**
@@ -26,7 +27,7 @@ final class KidTestStats
                 if ($tag !== null) {
                     $tags[$tag] ??= ['tag' => $tag, 'wrong' => 0, 'total' => 0];
                     $tags[$tag]['total']++;
-                    $tags[$tag]['wrong'] += $answer === $question['answer'] ? 0 : 1;
+                    $tags[$tag]['wrong'] += TestQuestion::fromArray($question)->isCorrect($answer) ? 0 : 1;
                 }
             }
         }

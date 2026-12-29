@@ -13,6 +13,9 @@ use InvalidArgumentException;
  *   Câu 1. Thiết bị nào là thiết bị vào?        Phím T thuộc hàng phím dưới. (S)
  *   A. Màn hình   *B. Bàn phím   C. Loa
  *
+ *   Hình này là gì? => pencil               May / I / go / out => May I go out?
+ *   clipen => pencil (xáo chữ cái)          He is ___ years old. => nine | 9
+ *
  * Dấu * trước lựa chọn là đáp án đúng; không có thì bố mẹ bấm chọn sau.
  */
 final class TestPaste
@@ -46,6 +49,19 @@ final class TestPaste
                 continue;
             }
 
+            if (preg_match('/^(?:(?:Câu|Bài|Question)\s*\d+\s*[.:)]|\d+\s*[.)]|[a-zA-Z]\s*[.)])?\s*(.*?)\s*(?:=>|→)\s*(.+)$/ui', $line, $match) === 1) {
+                self::add($questions, $skipped, $prompt, $options, $answer);
+                [$prompt, $options, $answer] = ['', [], ''];
+
+                try {
+                    $questions[] = self::written($match[1], $match[2]);
+                } catch (InvalidArgumentException) {
+                    $skipped[] = mb_strimwidth($line, 0, 80, '…');
+                }
+
+                continue;
+            }
+
             if ($prompt !== '' && preg_match(self::OPTION_START, $line) === 1) {
                 foreach (preg_split('/\s+(?=\*?\s*[A-Da-d]\s*[.)]\s)/u', $line) ?: [] as $part) {
                     $option = trim((string) preg_replace(self::OPTION_START, '', $part));
@@ -72,6 +88,29 @@ final class TestPaste
         self::add($questions, $skipped, $prompt, $options, $answer);
 
         return ['questions' => $questions, 'skipped' => $skipped];
+    }
+
+    /**
+     * Câu phải viết: vế trái có dấu / là xếp câu, là chữ cái xáo của đáp án thì là xếp chữ, còn lại là gõ đáp án.
+     */
+    private static function written(string $left, string $right): TestQuestion
+    {
+        $answers = array_values(array_filter(array_map(trim(...), explode('|', $right)), fn (string $text): bool => $text !== ''));
+        $answer = array_shift($answers) ?? '';
+        $letters = function (string $text): array {
+            $letters = mb_str_split(mb_strtolower((string) preg_replace('/[\s\/,-]+/u', '', $text)));
+            sort($letters);
+
+            return $letters;
+        };
+
+        $type = match (true) {
+            preg_match('/\s/u', $answer) !== 1 && $left !== '' && $letters($left) === $letters($answer) => KidTestType::XepChu,
+            str_contains($left, '/') => KidTestType::XepCau,
+            default => KidTestType::GoTu,
+        };
+
+        return TestQuestion::fromArray(['type' => $type->value, 'prompt' => $type === KidTestType::GoTu ? $left : '', 'answer' => $answer, 'accept' => $answers]);
     }
 
     /**

@@ -18,7 +18,7 @@ use Random\Randomizer;
  * Con làm đề (document/11-goc-cua-con.md mục 13): mỗi lần làm xáo lại câu và lựa chọn, trả lời một lần mỗi câu,
  * server chấm. Gửi lại cùng một câu thì nhận lại kết quả cũ.
  *
- * @phpstan-type TestResult array{correct: bool, answer: string, explain: string|null, finished: array{correct: int, total: int, mark: string, stars: int, balance: int}|null}
+ * @phpstan-type TestResult array{correct: bool, score: float, answer: string, explain: string|null, finished: array{correct: int, total: int, mark: string, stars: int, balance: int}|null}
  */
 final class TakeKidTest
 {
@@ -43,7 +43,7 @@ final class TakeKidTest
 
             if ($onlyMissed) {
                 $last = $test->attempts()->whereNotNull('finished_at')->latest('finished_at')->latest('id')->first();
-                $missed = array_map(fn (array $row): string => $row['question']['id'], $last?->missed() ?? []);
+                $missed = array_map(fn (array $row): string => $row['question']->id, $last?->missed() ?? []);
                 $questions = array_filter($questions, fn (TestQuestion $question): bool => in_array($question->id, $missed, true));
             }
 
@@ -72,7 +72,7 @@ final class TakeKidTest
         return DB::transaction(function () use ($attempt, $index, $answer): array {
             $profile = StarLedger::lock($attempt->kid_profile_id);
             $attempt->refresh();
-            $question = $attempt->questions[$index] ?? throw new KidsActionException('Đề không có câu này.');
+            $question = TestQuestion::fromArray($attempt->questions[$index] ?? throw new KidsActionException('Đề không có câu này.'));
             $answered = count($attempt->answers);
 
             if ($index > $answered) {
@@ -80,8 +80,8 @@ final class TakeKidTest
             }
 
             if ($index === $answered) {
-                if (! in_array($answer, $question['options'], true)) {
-                    throw new KidsActionException('Con chọn lại một đáp án nhé.');
+                if (! $question->canGrade($answer)) {
+                    throw new KidsActionException($question->type->isChoice() ? 'Con chọn lại một đáp án nhé.' : 'Con làm cho đủ rồi bấm Xong nhé.');
                 }
 
                 $attempt->answers = [...$attempt->answers, $answer];
@@ -94,9 +94,10 @@ final class TakeKidTest
             }
 
             return [
-                'correct' => $attempt->answers[$index] === $question['answer'],
-                'answer' => $question['answer'],
-                'explain' => $question['explain'],
+                'correct' => $question->isCorrect($attempt->answers[$index]),
+                'score' => $question->score($attempt->answers[$index]),
+                'answer' => $question->answer,
+                'explain' => $question->explain,
                 'finished' => $attempt->finished_at === null ? null : $this->summary($profile, $attempt),
             ];
         });
@@ -117,7 +118,7 @@ final class TakeKidTest
         }
 
         $earnedToday = (int) $profile->starEntries()->where('kind', KidStarKind::LuyenTap)->whereDate('entry_on', $today)->sum('amount');
-        $stars = StarRules::forLesson((int) floor($attempt->correct / count($attempt->questions) * 10), $earnedToday);
+        $stars = StarRules::forLesson((int) floor($attempt->share() * 10), $earnedToday);
 
         if ($stars > 0) {
             $this->stars->record($profile, $stars, KidStarKind::LuyenTap, self::starKey($attempt), $today);

@@ -18,8 +18,6 @@ use Symfony\Component\HttpFoundation\RedirectResponse;
 
 /**
  * Con làm một đề (document/11-goc-cua-con.md mục 13). Trả lời gửi qua KidPlayController.
- *
- * @phpstan-import-type Row from TestQuestion
  */
 #[Layout('layouts.kids')]
 #[Title('Làm đề')]
@@ -49,13 +47,11 @@ class TestPage extends KidPage
             'kid' => $kid,
             'attempt' => $attempt,
             // Không gửi đáp án của câu chưa làm xuống trình duyệt.
-            'questions' => array_map(fn (array $row, int $index): array => [
-                'prompt' => $row['prompt'],
-                'picture' => $row['picture'],
-                'listen' => $row['listen'],
-                'options' => $row['options'],
-                'correct' => isset($attempt->answers[$index]) ? $attempt->answers[$index] === $row['answer'] : null,
-            ], $attempt->questions, array_keys($attempt->questions)),
+            'questions' => array_map(function (array $row, int $index) use ($attempt): array {
+                $question = TestQuestion::fromArray($row);
+
+                return $question->forKid() + ['correct' => isset($attempt->answers[$index]) ? $question->isCorrect($attempt->answers[$index]) : null];
+            }, $attempt->questions, array_keys($attempt->questions)),
         ]);
     }
 }

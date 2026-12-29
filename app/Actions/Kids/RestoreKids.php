@@ -142,7 +142,7 @@ final class RestoreKids
                 $this->validateTestQuestions($test['questions'], $position);
 
                 foreach ($test['attempts'] as $attempt) {
-                    $this->failWhenInvalid(Validator::make((array) $attempt, ['only_missed' => ['required', 'boolean'], 'questions' => ['required', 'array', 'list', 'max:'.KidTest::MAX_QUESTIONS], 'answers' => ['required', 'array', 'list', 'size:'.count((array) ($attempt['questions'] ?? []))], 'answers.*' => ['required', 'string', 'max:200'], 'started_at' => ['required', $dateTime], 'finished_at' => ['required', $dateTime]]), $position);
+                    $this->failWhenInvalid(Validator::make((array) $attempt, ['only_missed' => ['required', 'boolean'], 'questions' => ['required', 'array', 'list', 'max:'.KidTest::MAX_QUESTIONS], 'answers' => ['required', 'array', 'list', 'size:'.count((array) ($attempt['questions'] ?? []))], 'answers.*' => ['required', 'string', 'max:'.TestQuestion::MAX_ANSWER], 'started_at' => ['required', $dateTime], 'finished_at' => ['required', $dateTime]]), $position);
                     $this->validateTestQuestions($attempt['questions'], $position);
                 }
             }

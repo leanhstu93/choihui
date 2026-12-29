@@ -32,6 +32,11 @@ class KidTestPage extends ParentPage
         '🌈', '🏞️', '🌊', '🏖️', '🛣️', '🏠', '🏫', '🌳', '🌸', '☀️', '🌙', '👁️', '👂', '👃', '✋', '🟥',
     ];
 
+    private const array EMPTY_PAIRS = [
+        ['left' => '', 'right' => ''], ['left' => '', 'right' => ''], ['left' => '', 'right' => ''],
+        ['left' => '', 'right' => ''], ['left' => '', 'right' => ''], ['left' => '', 'right' => ''],
+    ];
+
     #[Locked]
     public string $testId = '';
 
@@ -58,6 +63,18 @@ class KidTestPage extends ParentPage
 
     /** Vị trí của đáp án đúng trong $options; với Đúng / Sai thì 0 là Đúng. */
     public ?int $answerIndex = null;
+
+    /** Đáp án phải viết: từ, câu trả lời hoặc câu cần xếp. */
+    public string $answerText = '';
+
+    /** Những cách viết khác cũng đúng, mỗi dòng một cách. */
+    public string $acceptText = '';
+
+    /** @var array<int, array{left: string, right: string}> */
+    public array $pairs = self::EMPTY_PAIRS;
+
+    /** Thẻ thừa của câu nối, điền từ, cách nhau bằng dấu phẩy. */
+    public string $extras = '';
 
     public string $explain = '';
 
@@ -104,9 +121,22 @@ class KidTestPage extends ParentPage
         $this->prompt = $row['prompt'];
         $this->picture = (string) $row['picture'];
         $this->listen = $row['listen'];
-        $this->options = array_pad($row['options'], TestQuestion::MAX_OPTIONS, '');
-        $index = array_search($row['answer'], $row['options'], true);
-        $this->answerIndex = $index === false ? null : $index;
+        $question = TestQuestion::fromArray($row);
+
+        if ($question->type->isMatching()) {
+            $rights = explode("\n", $question->answer);
+            $this->pairs = array_replace(self::EMPTY_PAIRS, array_map(fn (string $left, string $right): array => ['left' => $left, 'right' => $right], $question->lefts, $rights));
+            $this->extras = implode(', ', array_diff($question->options, $rights));
+        } elseif ($question->type->isChoice()) {
+            $this->options = array_pad($question->options, TestQuestion::MAX_OPTIONS, '');
+            $index = array_search($question->answer, $question->options, true);
+            $this->answerIndex = $index === false ? null : $index;
+        } else {
+            // Giữ cách chia thẻ của bố mẹ: "May / I / go out?"
+            $this->answerText = $question->type === KidTestType::XepCau ? implode(' / ', $question->options).$question->ending() : $question->answer;
+            $this->acceptText = implode("\n", $question->accept);
+        }
+
         $this->explain = (string) $row['explain'];
         $this->tag = (string) $row['tag'];
     }
@@ -114,12 +144,10 @@ class KidTestPage extends ParentPage
     public function saveQuestion(SaveKidTest $saveTest): void
     {
         $this->resetValidation();
-        $isTrueFalse = KidTestType::tryFrom($this->type)?->isTrueFalse() ?? false;
-        $options = $isTrueFalse ? TestQuestion::TRUE_FALSE : $this->options;
-        $answer = trim((string) ($options[$this->answerIndex ?? -1] ?? ''));
+        $answer = $this->answerInput();
 
-        if ($answer === '') {
-            $this->addError('question', 'Bạn chọn đáp án đúng giúp nhé.');
+        if ($answer['answer'] === '') {
+            $this->addError('question', 'Bạn chọn hoặc nhập đáp án đúng giúp nhé.');
 
             return;
         }
@@ -127,8 +155,8 @@ class KidTestPage extends ParentPage
         try {
             $saveTest->putQuestion($this->test(), [
                 'id' => $this->editingId, 'type' => $this->type, 'prompt' => $this->prompt, 'picture' => $this->picture, 'listen' => $this->listen,
-                'options' => $options, 'answer' => $answer, 'explain' => $this->explain, 'tag' => $this->tag,
-            ]);
+                'explain' => $this->explain, 'tag' => $this->tag,
+            ] + $answer);
         } catch (KidsActionException $exception) {
             $this->addError('question', $exception->getMessage());
 
@@ -176,7 +204,7 @@ class KidTestPage extends ParentPage
             return;
         }
 
-        $this->pasteResult = "Đã thêm {$added} câu.".($skipped === [] ? '' : ' Bỏ qua '.count($skipped).' đoạn chưa đủ lựa chọn: '.implode(' | ', array_slice($skipped, 0, 5)));
+        $this->pasteResult = "Đã thêm {$added} câu.".($skipped === [] ? '' : ' Bỏ qua '.count($skipped).' đoạn chưa hiểu: '.implode(' | ', array_slice($skipped, 0, 5)));
 
         if ($added > 0) {
             $this->reset('pasted');
@@ -210,9 +238,42 @@ class KidTestPage extends ParentPage
         return $this->kid()->tests()->findOrFail($this->testId);
     }
 
+    /**
+     * @return array{answer: string, options?: array<int, string>, accept?: list<string>, lefts?: list<string>}
+     */
+    private function answerInput(): array
+    {
+        $type = KidTestType::tryFrom($this->type) ?? KidTestType::ChonChu;
+
+        if ($type->isChoice()) {
+            $options = $type->isTrueFalse() ? TestQuestion::TRUE_FALSE : $this->options;
+
+            return ['options' => $options, 'answer' => trim((string) ($options[$this->answerIndex ?? -1] ?? ''))];
+        }
+
+        if (! $type->isMatching()) {
+            return ['answer' => trim($this->answerText), 'accept' => preg_split('/\R/u', $this->acceptText) ?: []];
+        }
+
+        $clean = fn (string $text): string => trim((string) preg_replace('/\s+/u', ' ', $text));
+        $pairs = array_filter(array_map(fn (array $pair): array => [$clean($pair['left']), $clean($pair['right'])], $this->pairs), fn (array $pair): bool => $pair !== ['', '']);
+
+        if (array_filter($pairs, fn (array $pair): bool => in_array('', $pair, true)) !== []) {
+            return ['answer' => ''];
+        }
+
+        $rights = array_column($pairs, 1);
+
+        return [
+            'lefts' => array_column($pairs, 0),
+            'options' => array_values(array_unique(array_filter([...$rights, ...array_map($clean, explode(',', $this->extras))], fn (string $card): bool => $card !== ''))),
+            'answer' => implode("\n", $rights),
+        ];
+    }
+
     private function resetQuestion(): void
     {
-        $this->reset('editingId', 'formOpen', 'type', 'prompt', 'picture', 'listen', 'options', 'answerIndex', 'explain', 'tag');
+        $this->reset('editingId', 'formOpen', 'type', 'prompt', 'picture', 'listen', 'options', 'answerIndex', 'answerText', 'acceptText', 'pairs', 'extras', 'explain', 'tag');
         $this->resetValidation();
     }
 }

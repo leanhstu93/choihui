@@ -1,3 +1,5 @@
+@use(App\Enums\Kids\KidTestType)
+@use(App\Domain\Kids\TestQuestion)
 @php $inputClass = 'w-full rounded-lg border-gray-300 focus:border-emerald-600 focus:ring-emerald-600'; @endphp
 
 <div class="space-y-4">
@@ -22,7 +24,7 @@
                             <summary class="flex cursor-pointer items-center justify-between gap-3 px-4 py-3 text-sm"><span>{{ $attempt->finished_at->format('H:i d/m/Y') }}{{ $attempt->only_missed ? ' · luyện câu sai' : '' }}</span><span class="font-semibold">Đúng {{ $attempt->correct }}/{{ count($attempt->questions) }}{{ $attempt->only_missed ? '' : ' · '.$attempt->mark().' điểm' }}</span></summary>
                             <ul class="space-y-1 px-4 pb-4 text-sm">
                                 @forelse ($missed as $row)
-                                    <li class="rounded-lg bg-gray-50 px-3 py-2"><span class="whitespace-pre-line font-medium">{{ $row['question']['picture'] }} {{ $row['question']['prompt'] }}</span><span class="block text-gray-600">Con chọn: {{ $row['answer'] }}. Đáp án: <strong>{{ $row['question']['answer'] }}</strong></span></li>
+                                    <li class="rounded-lg bg-gray-50 px-3 py-2"><span class="whitespace-pre-line font-medium">{{ $row['question']->picture }} {{ $row['question']->prompt }}</span><span class="block text-gray-600">{{ $row['question']->type->isChoice() ? 'Con chọn' : 'Con làm' }}: {{ $row['question']->describe($row['answer']) }}. Đáp án: <strong>{{ $row['question']->describe($row['question']->answer) }}</strong></span></li>
                                 @empty
                                     <li class="text-gray-600">Không sai câu nào. 🎉</li>
                                 @endforelse
@@ -49,15 +51,36 @@
                     @endforeach
                 </div>
 
-                <x-field :label="$currentType === \App\Enums\Kids\KidTestType::HinhChonTu ? 'Câu hỏi (để trống thì hỏi: Từ nào chỉ hình này?)' : 'Câu hỏi'" name="prompt"><textarea id="prompt" rows="2" maxlength="1000" wire:model="prompt" class="{{ $inputClass }}"></textarea></x-field>
+                <x-field :label="$currentType->defaultPrompt() ? 'Câu hỏi (để trống thì ghi: '.$currentType->defaultPrompt().')' : 'Câu hỏi'" name="prompt"><textarea id="prompt" rows="2" maxlength="1000" wire:model="prompt" class="{{ $inputClass }}"></textarea></x-field>
 
-                @if ($currentType !== \App\Enums\Kids\KidTestType::ChonHinh)
+                @if ($currentType !== KidTestType::ChonHinh && ! $currentType->isMatching())
                     <x-field :label="$currentType->needsPicture() ? 'Hình' : 'Hình (không bắt buộc)'" name="picture"><input id="picture" type="text" maxlength="16" autocomplete="off" placeholder="Bấm chọn hình ở dưới" wire:model="picture" x-on:focus="field = $el" class="{{ $inputClass }} text-2xl placeholder:text-base"></x-field>
                 @endif
 
+                @if ($currentType->isMatching())
+                    <fieldset class="space-y-2">
+                        <legend class="text-sm font-medium text-gray-700">{{ $currentType === KidTestType::DienTu ? 'Câu có chỗ trống ___ và từ cần điền' : 'Các cặp đúng, app tự xáo khi con làm' }}</legend>
+                        @foreach ($pairs as $index => $pair)
+                            <div class="flex items-center gap-2" wire:key="pair-{{ $index }}">
+                                <input type="text" data-option maxlength="200" autocomplete="off" wire:model="pairs.{{ $index }}.left" x-on:focus="field = $el" placeholder="{{ $index > 1 ? 'Để trống nếu không cần' : ($currentType === KidTestType::DienTu ? 'She\'s flying a ___.' : 'Câu hoặc hình') }}" aria-label="Dòng {{ $index + 1 }}, bên trái" class="{{ $inputClass }} min-w-0 flex-[3]">
+                                <span class="text-gray-400" aria-hidden="true">→</span>
+                                <input type="text" maxlength="200" autocomplete="off" wire:model="pairs.{{ $index }}.right" x-on:focus="field = $el" placeholder="{{ $index > 1 ? '' : 'Đáp án' }}" aria-label="Dòng {{ $index + 1 }}, đáp án" class="{{ $inputClass }} min-w-0 flex-[2]">
+                            </div>
+                        @endforeach
+                    </fieldset>
+                    <x-field label="Từ thừa để đánh lạc hướng (không bắt buộc)" name="extras" hint="Cách nhau bằng dấu phẩy."><input id="extras" type="text" maxlength="300" autocomplete="off" wire:model="extras" class="{{ $inputClass }}"></x-field>
+                @elseif (! $currentType->isChoice())
+                    <x-field :label="match ($currentType) { KidTestType::XepCau => 'Câu đúng', KidTestType::XepChu => 'Từ đúng', default => 'Đáp án' }" name="answerText"
+                             :hint="match ($currentType) { KidTestType::XepCau => 'App tự tách từng từ. Muốn gom cụm thì thêm dấu / giữa các cụm. Viết thường chữ đầu câu để không lộ từ đứng đầu.', KidTestType::XepChu => 'App tự xáo các chữ cái.', default => 'Không tính lỗi viết hoa, dấu cách thừa, dấu câu cuối.' }">
+                        <input id="answerText" type="text" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false" wire:model="answerText" placeholder="{{ $currentType === KidTestType::XepCau ? 'may / I / go out?' : 'pencil' }}" class="{{ $inputClass }}">
+                    </x-field>
+                    @if ($currentType !== KidTestType::XepChu)
+                        <x-field label="Cách viết khác cũng đúng (không bắt buộc)" name="acceptText" hint="Mỗi dòng một cách."><textarea id="acceptText" rows="2" maxlength="1000" autocapitalize="off" spellcheck="false" wire:model="acceptText" class="{{ $inputClass }}"></textarea></x-field>
+                    @endif
+                @else
                 <fieldset class="space-y-2">
                     <legend class="text-sm font-medium text-gray-700">{{ $currentType->isTrueFalse() ? 'Đáp án' : 'Các lựa chọn, đánh dấu câu đúng' }}</legend>
-                    @foreach ($currentType->isTrueFalse() ? \App\Domain\Kids\TestQuestion::TRUE_FALSE : range(0, 3) as $index => $option)
+                    @foreach ($currentType->isTrueFalse() ? TestQuestion::TRUE_FALSE : range(0, 3) as $index => $option)
                         <div class="flex items-center gap-3" wire:key="option-{{ $currentType->isTrueFalse() ? 'tf' : 'text' }}-{{ $index }}">
                             <input type="radio" id="answer-{{ $index }}" name="answer" value="{{ $index }}" wire:model="answerIndex" class="h-5 w-5 border-gray-400 text-emerald-700 focus:ring-emerald-600" aria-label="Lựa chọn {{ $index + 1 }} là đáp án đúng">
                             @if ($currentType->isTrueFalse())
@@ -68,11 +91,12 @@
                         </div>
                     @endforeach
                 </fieldset>
+                @endif
 
-                @if ($currentType !== \App\Enums\Kids\KidTestType::DungSai)
-                    <details @if ($currentType !== \App\Enums\Kids\KidTestType::ChonChu) open @endif wire:key="pictures-{{ $type }}">
+                @if ($currentType !== KidTestType::DungSai && $currentType !== KidTestType::DienTu)
+                    <details @if ($currentType->needsPicture() || in_array($currentType, [KidTestType::ChonHinh, KidTestType::Noi], true)) open @endif wire:key="pictures-{{ $type }}">
                         <summary class="cursor-pointer py-1 text-sm font-medium text-emerald-700">Chọn hình</summary>
-                        <p class="text-xs text-gray-500">{{ $currentType === \App\Enums\Kids\KidTestType::ChonHinh ? 'Bấm lần lượt từng hình, app điền vào các ô trống.' : 'Bấm hình để điền vào ô Hình.' }} Muốn đổi ô nào thì bấm vào ô đó trước. Cũng gõ được emoji từ bàn phím.</p>
+                        <p class="text-xs text-gray-500">{{ $currentType === KidTestType::ChonHinh || $currentType === KidTestType::Noi ? 'Bấm lần lượt từng hình, app điền vào các ô trống.' : 'Bấm hình để điền vào ô Hình.' }} Muốn đổi ô nào thì bấm vào ô đó trước. Cũng gõ được emoji từ bàn phím.</p>
                         <div class="mt-2 grid grid-cols-8 gap-1 sm:grid-cols-12">
                             @foreach (\App\Livewire\Kids\KidTestPage::PICTURES as $emoji)
                                 <button type="button" x-on:click="put('{{ $emoji }}')" class="flex h-10 items-center justify-center rounded-lg text-2xl hover:bg-gray-100" aria-label="Hình {{ $emoji }}">{{ $emoji }}</button>
@@ -81,7 +105,7 @@
                     </details>
                 @endif
 
-                <label class="flex items-center gap-3 text-sm"><input type="checkbox" wire:model="listen" class="h-5 w-5 rounded border-gray-400 text-emerald-700 focus:ring-emerald-600"><span>Câu nghe: máy đọc câu hỏi, con không thấy chữ</span></label>
+                <label class="flex items-center gap-3 text-sm"><input type="checkbox" wire:model="listen" class="h-5 w-5 rounded border-gray-400 text-emerald-700 focus:ring-emerald-600"><span>{{ match (true) { $currentType === KidTestType::Noi => 'Câu nghe: máy đọc các dòng bên trái, con không thấy chữ', $currentType->isChoice() => 'Câu nghe: máy đọc câu hỏi, con không thấy chữ', default => 'Chính tả: để trống câu hỏi thì máy đọc đáp án cho con viết' } }}</span></label>
                 <div class="grid gap-3 sm:grid-cols-[1fr_12rem]">
                     <x-field label="Giải thích sau khi làm (không bắt buộc)" name="explain"><input id="explain" type="text" maxlength="300" autocomplete="off" placeholder="Hình là con bò: ox, không phải fox" wire:model="explain" class="{{ $inputClass }}"></x-field>
                     <x-field label="Nhãn lỗi (không bắt buộc)" name="tag"><input id="tag" type="text" maxlength="40" autocomplete="off" list="tags" placeholder="ox-fox-box" wire:model="tag" class="{{ $inputClass }}"><datalist id="tags">@foreach ($tags as $option) <option value="{{ $option }}"></option> @endforeach</datalist></x-field>
@@ -99,6 +123,7 @@
             <summary class="cursor-pointer font-semibold">Dán cả đề</summary>
             <form wire:submit="pasteAll" class="mt-3 space-y-3">
                 <p class="text-sm text-gray-600">Trên điện thoại, mở ảnh đề rồi giữ vào chữ để chép (iPhone có sẵn, Android dùng Google Ống kính), sau đó dán vào đây. Dán xong bạn bấm chọn đáp án đúng cho từng câu.</p>
+                <p class="text-sm text-gray-600">Câu phải viết thì thêm <strong>=&gt;</strong> rồi đáp án, ví dụ <em>clipen =&gt; pencil</em> hoặc <em>May / go / I / out =&gt; May I go out?</em></p>
                 <x-field label="Nội dung đề" name="pasted" hint="Muốn đánh dấu sẵn: thêm * trước đáp án đúng. Câu đúng sai thì thêm (Đ) hoặc (S) ở cuối."><textarea id="pasted" rows="8" wire:model="pasted" placeholder="Câu 1. Thiết bị nào là thiết bị vào?&#10;A. Màn hình&#10;*B. Bàn phím&#10;C. Loa&#10;&#10;Phím T thuộc hàng phím dưới. (S)" class="{{ $inputClass }} text-sm"></textarea></x-field>
                 @if ($pasteResult) <p role="status" class="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-900">{{ $pasteResult }}</p> @endif
                 <button type="submit" wire:loading.attr="disabled" class="w-full rounded-lg bg-emerald-700 px-4 py-3 text-sm font-semibold text-white">Tách thành từng câu</button>
@@ -117,7 +142,11 @@
                         <p class="min-w-0 flex-1 whitespace-pre-line font-medium">{{ $question['listen'] ? '🔊 ' : '' }}@if ($question['picture'])<span class="mr-2 text-2xl">{{ $question['picture'] }}</span>@endif{{ $question['prompt'] }}</p>
                     </div>
                     <div class="mt-2 flex flex-wrap gap-2 pl-9">
-                        @foreach ($question['options'] as $index => $option)
+                        @php $item = TestQuestion::fromArray($question); @endphp
+                        @if (! $item->type->isChoice())
+                            <span class="text-sm text-gray-700">{{ $item->type->label() }}: <strong class="text-emerald-900">{{ $item->describe($item->answer) }}</strong>{{ $item->accept ? ' (cũng đúng: '.implode(', ', $item->accept).')' : '' }}</span>
+                        @endif
+                        @foreach ($item->type->isChoice() ? $question['options'] : [] as $index => $option)
                             <button type="button" wire:click="setAnswer('{{ $question['id'] }}', {{ $index }})" aria-pressed="{{ $question['answer'] === $option ? 'true' : 'false' }}" @class(['rounded-lg border px-3 py-2 text-left text-sm', 'border-emerald-700 bg-emerald-50 font-semibold text-emerald-900' => $question['answer'] === $option, 'border-gray-200 text-gray-700' => $question['answer'] !== $option])>{{ $question['answer'] === $option ? '✓ ' : '' }}{{ $option }}</button>
                         @endforeach
                     </div>

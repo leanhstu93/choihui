@@ -11,6 +11,7 @@ use App\Actions\Kids\TrackPlayTime;
 use App\Domain\Kids\MemoryDeck;
 use App\Domain\Kids\PicturePuzzle;
 use App\Domain\Kids\SudokuMaker;
+use App\Domain\Kids\TestQuestion;
 use App\Exceptions\KidsActionException;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\Kids\ConfineToKidMode;
@@ -50,7 +51,7 @@ class KidPlayController extends Controller
 
     public function answerTest(Request $request, string $attemptId, TakeKidTest $takeTest): JsonResponse
     {
-        $data = $request->validate(['index' => ['required', 'integer', 'min:0', 'max:100'], 'answer' => ['required', 'string', 'max:200']]);
+        $data = $request->validate(['index' => ['required', 'integer', 'min:0', 'max:100'], 'answer' => ['required', 'string', 'max:'.TestQuestion::MAX_ANSWER]]);
         /** @var KidTestAttempt $attempt */
         $attempt = $this->kid($request)->testAttempts()->findOrFail($attemptId);
 

@@ -157,3 +157,48 @@ test('tests and results survive a backup, a tampered file does not', function ()
     expect(fn () => app(RestoreBackup::class)->handle($this->user, $backup))->toThrow(RuntimeException::class, 'câu hỏi trong đề');
     expect(KidTest::query()->count())->toBe(1);
 });
+
+test('parents write typed, ordering and matching questions', function () {
+    $page = Livewire::test(KidTestPage::class, ['kidProfile' => $this->kid, 'testId' => $this->test->id])->call('newQuestion')
+        ->set('type', 'go_tu')->set('picture', '✏️')->call('saveQuestion')->assertHasErrors('question')
+        ->set('answerText', 'pencil')->set('acceptText', "a pencil\n")->call('saveQuestion')->assertHasNoErrors()
+        ->set('type', 'xep_cau')->set('answerText', 'may / I / go out?')->call('saveQuestion')->assertHasNoErrors()
+        ->set('type', 'noi')->set('pairs.0', ['left' => '🐱', 'right' => 'kitten'])->set('pairs.1.left', '🪁')->call('saveQuestion')->assertHasErrors('question')
+        ->set('pairs.1.right', 'kite')->set('extras', 'fox, kite')->call('saveQuestion')->assertHasNoErrors()->assertSee('🐱 → kitten; 🪁 → kite');
+    $rows = array_slice($this->test->fresh()->questions, 4);
+
+    expect($rows[0])->toMatchArray(['answer' => 'pencil', 'accept' => ['a pencil'], 'options' => []])
+        ->and($rows[1])->toMatchArray(['answer' => 'may I go out?', 'options' => ['may', 'I', 'go out']])
+        ->and($rows[2])->toMatchArray(['lefts' => ['🐱', '🪁'], 'options' => ['kitten', 'kite', 'fox'], 'answer' => "kitten\nkite"]);
+
+    // Mở ra rồi lưu lại không làm đổi câu.
+    foreach ($rows as $row) {
+        $page->call('editQuestion', $row['id'])->call('saveQuestion')->assertHasNoErrors();
+    }
+
+    expect(array_slice($this->test->fresh()->questions, 4))->toBe($rows);
+});
+
+test('a kid writes and matches, half a match earns half the mark, and it all survives a backup', function () {
+    $test = app(SaveKidTest::class)->create($this->kid, 'Viết', KidTestSubject::TiengAnh);
+    app(SaveKidTest::class)->putQuestion($test, ['type' => 'go_tu', 'picture' => '✏️', 'answer' => 'bimat', 'accept' => ['kin']]);
+    app(SaveKidTest::class)->putQuestion($test, ['type' => 'noi', 'lefts' => ['a', 'b'], 'options' => ['1', '2'], 'answer' => "1\n2"]);
+    $page = $this->withCookie(ConfineToKidMode::COOKIE, $this->cookie)->get(route('kids.play.test', $test->id))->assertOk();
+    expect($page->getContent())->not->toContain('bimat')->not->toContain('kin"');
+
+    $attempt = KidTestAttempt::query()->sole();
+    $url = route('kids.play.test.answer', $attempt->id);
+
+    foreach ($attempt->questions as $index => $row) {
+        $isTyped = $row['type'] === 'go_tu';
+        $this->postJson($url, ['index' => $index, 'answer' => $isTyped ? ' ' : '1'])->assertUnprocessable();
+        $this->postJson($url, ['index' => $index, 'answer' => $isTyped ? ' Kin ' : "1\n1"])->assertOk()->assertJson(['correct' => $isTyped, 'score' => $isTyped ? 1 : 0.5]);
+    }
+
+    expect($attempt->fresh())->correct->toBe(1)->mark()->toBe('7,5');
+
+    $export = fn (): array => json_decode((string) json_encode(app(UserBackup::class)->export($this->user)), true);
+    $backup = $export();
+    app(RestoreBackup::class)->handle($this->user, $backup);
+    expect($export()['kids'])->toEqual($backup['kids'])->and(KidTestAttempt::query()->sole()->mark())->toBe('7,5');
+});

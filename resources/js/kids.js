@@ -1,4 +1,5 @@
 import { shrinkPhoto, toJpeg } from './photos';
+import { markLetters } from './spelling';
 
 /**
  * Khu vực của con (/be, document/11-goc-cua-con.md): luyện bài, trò chơi, đọc truyện, vẽ tranh. Đề, đáp án, sao
@@ -773,11 +774,16 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 
-    // Làm đề bố mẹ nhập (mục 13): mỗi câu trả lời một lần, server chấm và giải thích ngay.
+    // Làm đề bố mẹ nhập (mục 13, 14): mỗi câu trả lời một lần, server chấm và giải thích ngay.
     window.Alpine.data('kidTest', ({ questions, answerUrl, language }) => ({
         questions,
         index: Math.max(0, questions.findIndex((question) => question.correct === null)),
         chosen: null,
+        typed: '',
+        // Xếp chữ, xếp câu: vị trí các thẻ theo thứ tự con xếp. Nối, điền từ: thẻ của từng dòng, null là còn trống.
+        placed: [],
+        active: 0,
+        drag: null,
         result: null,
         summary: null,
         busy: false,
@@ -786,6 +792,7 @@ document.addEventListener('alpine:init', () => {
         voices: { vi: false, en: false },
 
         init() {
+            this.prepare();
             watchVoices(() => { this.voices = { vi: findVoice('vi') !== null, en: findVoice('en') !== null }; });
         },
 
@@ -793,41 +800,239 @@ document.addEventListener('alpine:init', () => {
             window.speechSynthesis?.cancel();
         },
 
+        prepare() {
+            this.chosen = null;
+            this.typed = '';
+            this.result = null;
+            this.active = 0;
+            this.placed = this.isMatching ? this.question.lefts.map(() => null) : [];
+        },
+
         get question() {
             return this.questions[this.index];
         },
 
+        get isMatching() {
+            return this.question.kind === 'match' || this.question.kind === 'blanks';
+        },
+
+        get isOrdering() {
+            return this.question.kind === 'letters' || this.question.kind === 'words';
+        },
+
         // Đề tiếng Anh vẫn có câu hỏi tiếng Việt: đọc bằng giọng của chính câu đó.
-        get language() {
-            return /[À-ỹ]/.test(this.question.prompt) ? 'vi' : language;
+        languageOf(text) {
+            return /[À-ỹ]/.test(text) ? 'vi' : language;
         },
 
-        get canSpeak() {
-            return this.voices[this.language];
+        canSpeak(text) {
+            return this.voices[this.languageOf(text)];
         },
 
-        // Câu nghe thì giấu chữ tới khi trả lời xong; máy không có giọng đọc thì phải hiện chữ.
+        // Câu nghe thì giấu chữ tới khi trả lời xong. Máy không có giọng đọc thì phải hiện chữ, trừ khi đã có hình
+        // để con dựa vào: chữ của câu chính tả chính là đáp án.
         hidesPrompt() {
-            return this.question.listen && this.canSpeak && this.result === null;
+            const { listen, prompt, picture, kind } = this.question;
+
+            return listen && kind !== 'match' && this.result === null && (this.canSpeak(prompt) || (picture !== null && kind !== 'choice'));
         },
 
-        listen(rate = 0.85) {
-            say(this.question.prompt.replace(/_+/g, ' ').replace(/^[AB]: /gm, ''), this.language, rate);
+        hiddenHint() {
+            const verb = this.question.kind === 'choice' ? 'chọn' : (this.question.kind === 'type' ? 'viết' : 'xếp');
+
+            return this.canSpeak(this.question.prompt) ? `Con bấm nghe rồi ${verb} nhé` : `Con nhìn hình rồi ${verb} nhé`;
+        },
+
+        hidesLefts() {
+            return this.question.listen && this.question.kind === 'match' && this.result === null && this.question.lefts.every((left) => this.canSpeak(left));
+        },
+
+        listen(text, rate = 0.85) {
+            say(text.replace(/_+/g, ' ').replace(/^[AB]: /gm, ''), this.languageOf(text), rate);
         },
 
         isPicture(text) {
             return ! /[\p{L}\d]/u.test(text);
         },
 
-        async submit(option) {
+        isUsed(card) {
+            return this.placed.includes(card);
+        },
+
+        tapCard(card) {
+            if (this.result || this.busy) {
+                return;
+            }
+
+            if (this.isOrdering) {
+                this.placed.push(card);
+            } else {
+                this.fill(this.placed[this.active] === null ? this.active : Math.max(0, this.placed.indexOf(null)), card);
+            }
+        },
+
+        tapSlot(slot) {
+            if (this.result || this.busy) {
+                return;
+            }
+
+            if (this.isOrdering) {
+                this.placed.splice(slot, 1);
+            } else {
+                this.placed[slot] = null;
+                this.active = slot;
+            }
+        },
+
+        fill(slot, card) {
+            this.placed[slot] = card;
+            const empty = this.placed.indexOf(null);
+            this.active = empty === -1 ? slot : empty;
+        },
+
+        // Kéo thẻ. Chạm nhẹ vẫn là click bình thường, nên bàn phím và trình đọc màn hình dùng được.
+        grab(event, card, from = null) {
+            if (this.result || this.busy || this.drag || event.button > 0) {
+                return;
+            }
+
+            const start = { x: event.clientX, y: event.clientY };
+            const move = (moved) => {
+                if (moved.pointerId !== event.pointerId) {
+                    return;
+                }
+
+                if (this.drag || Math.hypot(moved.clientX - start.x, moved.clientY - start.y) > 10) {
+                    this.drag = { card, x: moved.clientX, y: moved.clientY };
+                }
+            };
+            const finish = (ended) => {
+                if (ended.pointerId !== event.pointerId) {
+                    return;
+                }
+
+                window.removeEventListener('pointermove', move);
+                window.removeEventListener('pointerup', finish);
+                window.removeEventListener('pointercancel', finish);
+
+                if (this.drag) {
+                    // Thả ngay trên thẻ cũ thì trình duyệt còn bắn thêm một click: bỏ qua cú đó.
+                    const swallow = (click) => { click.stopPropagation(); click.preventDefault(); };
+                    window.addEventListener('click', swallow, { capture: true, once: true });
+                    setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 50);
+
+                    if (ended.type === 'pointerup') {
+                        this.drop(card, from, document.elementFromPoint(ended.clientX, ended.clientY));
+                    }
+                }
+
+                this.drag = null;
+            };
+
+            window.addEventListener('pointermove', move);
+            window.addEventListener('pointerup', finish);
+            window.addEventListener('pointercancel', finish);
+        },
+
+        drop(card, from, target) {
+            const slot = target?.closest('[data-slot]');
+            const to = slot ? Number(slot.dataset.slot) : null;
+
+            if (this.isOrdering) {
+                const isInside = Boolean(target?.closest('[data-line]'));
+
+                if (from !== null) {
+                    this.placed.splice(from, 1);
+                }
+
+                if (isInside) {
+                    this.placed.splice(to ?? this.placed.length, 0, card);
+                }
+
+                return;
+            }
+
+            if (from !== null && to !== from) {
+                this.placed[from] = to === null ? null : this.placed[to];
+            }
+
+            if (to !== null) {
+                this.fill(to, card);
+            } else if (from !== null) {
+                this.active = from;
+            }
+        },
+
+        // Câu đang xếp, đọc được như một câu: viết hoa chữ đầu, có dấu câu cuối.
+        cardText(card, slot) {
+            const text = this.question.options[card];
+
+            return this.question.kind === 'words' && slot === 0 ? text.charAt(0).toUpperCase() + text.slice(1) : text;
+        },
+
+        work() {
+            const cards = this.placed.map((card) => this.question.options[card]);
+
+            return {
+                type: () => this.typed.trim(),
+                letters: () => cards.join(''),
+                words: () => cards.join(' ') + this.question.ending,
+            }[this.question.kind]?.() ?? cards.join('\n');
+        },
+
+        isComplete() {
+            if (this.question.kind === 'type') {
+                return this.typed.trim() !== '';
+            }
+
+            return this.isOrdering ? this.placed.length === this.question.options.length : ! this.placed.includes(null);
+        },
+
+        rightCard(slot) {
+            return this.result?.answer.split('\n')[slot];
+        },
+
+        isRight(slot) {
+            return this.question.options[this.placed[slot]] === this.rightCard(slot);
+        },
+
+        // Lúc sang câu mới, khung kết quả cũ còn tính lại một nhịp với result rỗng.
+        verdict() {
+            if (! this.result) {
+                return '';
+            }
+
+            if (this.result.correct) {
+                return '✅ Đúng rồi!';
+            }
+
+            const total = this.question.lefts.length;
+
+            return this.result.score > 0 ? `💡 Con đúng ${Math.round(this.result.score * total)}/${total} chỗ, xem chỗ còn lại nhé` : '💡 Chưa đúng, con xem đáp án nhé';
+        },
+
+        letters() {
+            if (! this.result) {
+                return [];
+            }
+
+            // Chỉ tô chữ thiếu khi con gõ gần đúng; sai hẳn mà tô thì rối mắt.
+            const { answer } = this.result;
+            const marks = this.question.kind === 'type' ? markLetters(this.typed, answer) : [];
+            const isClose = marks.length > 0 && marks.filter((mark) => mark.missed).length <= marks.length / 3;
+
+            return isClose ? marks : [{ letter: this.question.kind === 'words' ? answer.charAt(0).toUpperCase() + answer.slice(1) : answer, missed: false }];
+        },
+
+        async submit(answer) {
             if (this.busy || this.result) {
                 return;
             }
 
             this.busy = true;
             this.error = null;
-            this.chosen = option;
-            const response = await postUntilAnswered(answerUrl, { index: this.index, answer: option }, () => { this.reconnecting = true; });
+            this.chosen = answer;
+            const response = await postUntilAnswered(answerUrl, { index: this.index, answer }, () => { this.reconnecting = true; });
             this.reconnecting = false;
 
             if (needsReload(response)) {
@@ -862,9 +1067,9 @@ document.addEventListener('alpine:init', () => {
                 return;
             }
 
-            this.result = null;
-            this.chosen = null;
             this.index++;
+            this.prepare();
+            window.scrollTo({ top: 0 });
         },
     }));
 

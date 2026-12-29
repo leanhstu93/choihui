@@ -4,7 +4,7 @@
     "name": "photos"
   },
   "resources/css/app.css": {
-    "file": "assets/app-Cr65vXcR.css",
+    "file": "assets/app-DQwLnpxc.css",
     "name": "app",
     "names": [
       "app.css"
@@ -22,7 +22,7 @@
     ]
   },
   "resources/js/kids.js": {
-    "file": "assets/kids-DQb6IpYX.js",
+    "file": "assets/kids-DhkUK3rk.js",
     "name": "kids",
     "src": "resources/js/kids.js",
     "isEntry": true,
