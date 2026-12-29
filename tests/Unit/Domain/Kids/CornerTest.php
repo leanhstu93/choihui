@@ -11,7 +11,6 @@ use App\Domain\Kids\Question;
 use App\Domain\Kids\StoryShelf;
 use App\Domain\Kids\SudokuMaker;
 use App\Enums\Kids\KidSkill;
-use App\Enums\Kids\KidSubject;
 use Random\Engine\Mt19937;
 use Random\Randomizer;
 
@@ -23,7 +22,7 @@ test('every English topic gives well-formed questions both ways', function (KidS
     $words = EnglishBank::WORDS[$skill->value];
 
     foreach ([0, 1, 2] as $column) {
-        expect(array_unique(array_column($words, $column)))->toHaveCount(15);
+        expect(array_unique(array_column($words, $column)))->toHaveCount(count($words));
     }
 
     foreach (array_keys($words) as $index) {
@@ -39,11 +38,27 @@ test('every English topic gives well-formed questions both ways', function (KidS
     }
 
     expect((new LessonPlanner(new Randomizer(new Mt19937(1))))->plan([], [$skill], []))->toHaveCount(10);
-})->with(array_values(array_filter(KidSkill::cases(), fn (KidSkill $skill) => $skill->subject() === KidSubject::TiengAnh)));
+})->with(array_values(array_filter(KidSkill::cases(), fn (KidSkill $skill) => isset(EnglishBank::WORDS[$skill->value]))));
+
+test('wrong English choices change between lessons but stay the same inside one', function () {
+    $choices = array_map(fn (int $seed): array => Question::fromKey('en:en_con_vat:hinh:0', $seed)->choices, range(1, 20));
+
+    expect(array_unique($choices, SORT_REGULAR))->not->toHaveCount(1)
+        ->and(Question::fromKey('en:en_con_vat:hinh:0', 7)->choices)->toBe($choices[6]);
+});
+
+test('every English sentence is well formed', function () {
+    foreach (array_keys(EnglishBank::SENTENCES) as $index) {
+        $question = Question::fromKey("en:en_mau_cau:cau:{$index}");
+
+        expect(array_unique($question->choices))->toHaveCount(3)->toContain($question->answer)
+            ->and($question->prompt)->toContain('…')->and($question->solution)->not->toMatch('/[\[\]|…]/u')->and(mb_strlen($question->answer))->toBeLessThanOrEqual(30);
+    }
+});
 
 test('an English question outside the bank is rejected', function (string $key) {
     Question::fromKey($key);
-})->throws(InvalidArgumentException::class)->with(['en:en_con_vat:hinh:99', 'en:en_con_vat:xuoi:1', 'en:l_n:hinh:1', 'en:en_con_vat:1', 'en']);
+})->throws(InvalidArgumentException::class)->with(['en:en_con_vat:hinh:99', 'en:en_con_vat:xuoi:1', 'en:l_n:hinh:1', 'en:en_con_vat:1', 'en', 'en:en_mau_cau:cau:99', 'en:en_mau_cau:hinh:0']);
 
 test('each sudoku has the asked number of blanks and exactly one solution', function (int $blanks) {
     foreach (range(1, 40) as $seed) {
@@ -111,6 +126,13 @@ test('every story has short pages and a question to talk about', function () {
         expect(strlen($key))->toBeLessThanOrEqual(30)->and($story['pages'])->toHaveCount(6)->and($story['question'])->toEndWith('?');
         foreach ($story['pages'] as [, $text]) {
             expect(mb_strlen($text))->toBeLessThanOrEqual(130);
+        }
+
+        expect($story['quiz'])->toHaveCount(3);
+        foreach ($story['quiz'] as $index => [$question, $choices]) {
+            expect($question)->toEndWith('?')->and(array_unique($choices))->toHaveCount(3);
+            $shown = StoryShelf::quiz($key, new Randomizer(new Mt19937($index)))[$index];
+            expect($shown['choices'][$shown['answer']])->toBe($choices[0])->and($shown['choices'])->toEqualCanonicalizing($choices);
         }
     }
 });

@@ -13,6 +13,8 @@
     <h3 class="px-1 text-sm font-semibold text-gray-600">{{ $subject->icon() }} {{ $subject->label() }}</h3>
     @if ($subject !== \App\Enums\Kids\KidSubject::Toan)
         <p class="px-1 text-sm text-gray-500">Câu hỏi do app tự soạn. Bạn bấm "Xem trước" để duyệt rồi hãy bật cho con.</p>
+    @else
+        <p class="px-1 text-sm text-gray-500">Đề do app sinh ngẫu nhiên, mỗi lần một khác. Bấm "Xem câu ví dụ" để biết con sẽ gặp gì.</p>
     @endif
     <ul class="divide-y divide-gray-100 rounded-2xl bg-white shadow-sm">
         @foreach ($skills as $skill)
@@ -30,16 +32,14 @@
                     </span>
                     <span @class(['relative h-7 w-12 shrink-0 rounded-full transition', 'bg-emerald-700' => $isOn, 'bg-gray-300' => ! $isOn]) aria-hidden="true"><span @class(['absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all', 'left-[1.375rem]' => $isOn, 'left-0.5' => ! $isOn])></span></span>
                 </button>
-                @if ($subject !== \App\Enums\Kids\KidSubject::Toan)
                     <div class="px-4 pb-3">
-                        <button type="button" wire:click="togglePreview('{{ $skill->value }}')" aria-expanded="{{ $previewSkill === $skill->value ? 'true' : 'false' }}" class="py-1 text-sm font-medium text-emerald-700">{{ $previewSkill === $skill->value ? 'Đóng' : 'Xem trước câu hỏi' }}</button>
+                        <button type="button" wire:click="togglePreview('{{ $skill->value }}')" aria-expanded="{{ $previewSkill === $skill->value ? 'true' : 'false' }}" class="py-1 text-sm font-medium text-emerald-700">{{ $previewSkill === $skill->value ? 'Đóng' : ($subject === \App\Enums\Kids\KidSubject::Toan ? 'Xem câu ví dụ' : 'Xem trước câu hỏi') }}</button>
                         @if ($previewSkill === $skill->value)
                             <ol class="mt-1 grid gap-x-4 gap-y-1 text-sm text-gray-700 sm:grid-cols-2">
                                 @foreach ($preview as $solution) <li>{{ $loop->iteration }}. {{ $solution }}</li> @endforeach
                             </ol>
                         @endif
                     </div>
-                @endif
             </li>
         @endforeach
     </ul>

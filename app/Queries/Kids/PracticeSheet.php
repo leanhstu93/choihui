@@ -14,7 +14,7 @@ use App\Models\Kids\KidPracticeSession;
 final class PracticeSheet
 {
     /**
-     * @return list<array{position: int, state: 'new'|'retry'|'done', correct: bool|null, hint: string|null, dots: string|null, kind: string, prompt: string, choices: list<string>, story: string|null, clock: string|null}>
+     * @return list<array{position: int, state: 'new'|'retry'|'done', correct: bool|null, hint: string|null, dots: string|null, kind: string, prompt: string, choices: list<string>, story: string|null, clock: string|null, ask: string|null, figure: string|null}>
      */
     public function for(KidPracticeSession $session): array
     {

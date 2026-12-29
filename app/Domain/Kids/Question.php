@@ -8,39 +8,11 @@ use InvalidArgumentException;
 
 /**
  * Một câu hỏi, dựng lại được hoàn toàn từ mã của nó (document/11-goc-cua-con.md mục 4):
- * "add:7:5", "sub:12:5", "mul:5:4", "div:20:5", "cmp:312:321", "clock:3:30", "word:2:add:7:5", "tv:l_n:12", "en:en_con_vat:hinh:3".
+ * "add:7:5", "sub:12:5", "mul:5:4", "div:20:5", "cmp:312:321", "clock:3:30", "word:2:add:7:5", "tv:l_n:12", "en:en_con_vat:hinh:3", "m:doi:0:1:3" (MathTopics).
  */
 final readonly class Question
 {
     private const array SIGNS = ['add' => '+', 'sub' => '−', 'mul' => '×', 'div' => ':'];
-
-    /**
-     * Mẫu câu có lời văn, {a} và {b} là hai số của phép tính.
-     */
-    public const array STORIES = [
-        'add' => [
-            'Mai có {a} cái kẹo, mẹ cho thêm {b} cái. Hỏi Mai có tất cả bao nhiêu cái kẹo?',
-            'Trên sân có {a} con gà và {b} con vịt. Hỏi trên sân có tất cả bao nhiêu con?',
-            'Buổi sáng lớp em hái {a} quả cam, buổi chiều hái {b} quả. Hỏi cả ngày hái được bao nhiêu quả cam?',
-            'Nam có {a} viên bi, Việt có nhiều hơn Nam {b} viên. Hỏi Việt có bao nhiêu viên bi?',
-        ],
-        'sub' => [
-            'Lan có {a} cái nhãn vở, Lan cho bạn {b} cái. Hỏi Lan còn lại bao nhiêu cái nhãn vở?',
-            'Trong rổ có {a} quả trứng, bà lấy ra {b} quả. Hỏi trong rổ còn bao nhiêu quả trứng?',
-            'Anh gấp được {a} con hạc, em gấp được ít hơn anh {b} con. Hỏi em gấp được bao nhiêu con hạc?',
-            'Quyển truyện có {a} trang, Minh đã đọc {b} trang. Hỏi Minh còn phải đọc bao nhiêu trang?',
-        ],
-        'mul' => [
-            'Mỗi đĩa có {a} quả cam. Hỏi {b} đĩa như thế có bao nhiêu quả cam?',
-            'Mỗi bạn có {a} bông hoa. Hỏi {b} bạn có tất cả bao nhiêu bông hoa?',
-            'Mỗi hộp có {a} cái bánh. Hỏi {b} hộp như thế có bao nhiêu cái bánh?',
-        ],
-        'div' => [
-            'Có {a} cái kẹo chia đều cho {b} bạn. Hỏi mỗi bạn được mấy cái kẹo?',
-            'Có {a} bông hoa cắm vào các lọ, mỗi lọ {b} bông. Hỏi cắm được mấy lọ hoa?',
-            'Có {a} quyển vở xếp đều vào {b} chồng. Hỏi mỗi chồng có mấy quyển vở?',
-        ],
-    ];
 
     /**
      * @param  'number'|'sign'|'clock'|'choice'  $kind  Kiểu trả lời: gõ số, chọn dấu, chọn giờ, chọn từ
@@ -57,12 +29,16 @@ final readonly class Question
         public ?string $story = null,
         public ?string $clock = null,
         public ?string $dots = null,
+        public ?string $ask = null,
+        public ?string $figure = null,
     ) {}
 
     /**
+     * @param  int  $seed  Đổi các lựa chọn sai của câu Tiếng Anh theo từng lần hỏi; không đổi đề và đáp án
+     *
      * @throws InvalidArgumentException khi mã không hợp lệ
      */
-    public static function fromKey(string $key): self
+    public static function fromKey(string $key, int $seed = 0): self
     {
         $parts = explode(':', $key);
 
@@ -72,7 +48,8 @@ final readonly class Question
             'clock' => self::clock($key, self::numbers($key, array_slice($parts, 1))),
             'word' => self::story($key, $parts),
             'tv' => self::vietnamese($key, $parts),
-            'en' => self::english($key, $parts),
+            'en' => self::english($key, $parts, $seed),
+            'm' => self::topic($key, $parts),
             default => throw new InvalidArgumentException("Mã câu hỏi không hợp lệ: {$key}"),
         };
     }
@@ -89,11 +66,11 @@ final readonly class Question
     /**
      * Phần được gửi xuống trình duyệt: không có đáp án, gợi ý hay lời giải (K15).
      *
-     * @return array{kind: string, prompt: string, choices: list<string>, story: string|null, clock: string|null}
+     * @return array{kind: string, prompt: string, choices: list<string>, story: string|null, clock: string|null, ask: string|null, figure: string|null}
      */
     public function toPublicArray(): array
     {
-        return ['kind' => $this->kind, 'prompt' => $this->prompt, 'choices' => $this->choices, 'story' => $this->story, 'clock' => $this->clock];
+        return ['kind' => $this->kind, 'prompt' => $this->prompt, 'choices' => $this->choices, 'story' => $this->story, 'clock' => $this->clock, 'ask' => $this->ask, 'figure' => $this->figure];
     }
 
     public static function clockLabel(int $hour, int $minute): string
@@ -214,6 +191,14 @@ final readonly class Question
     }
 
     /**
+     * Chỗ trống ở cuối câu thì bỏ dấu chấm câu, để không thành bốn dấu chấm.
+     */
+    private static function blank(string $prompt): string
+    {
+        return str_replace('….', '…', $prompt);
+    }
+
+    /**
      * @param  list<string>  $parts
      */
     private static function vietnamese(string $key, array $parts): self
@@ -225,21 +210,31 @@ final readonly class Question
             throw new InvalidArgumentException("Mã câu hỏi không hợp lệ: {$key}");
         }
 
-        return new self($key, 'choice', $item['prompt'], $item['answer'], VietnameseBank::HINTS[$skill], $item['solution'], $item['choices']);
+        return new self($key, 'choice', self::blank($item['prompt']), $item['answer'], VietnameseBank::HINTS[$skill], $item['solution'], $item['choices'], ask: $item['ask']);
     }
 
     /**
      * @param  list<string>  $parts
      */
-    private static function english(string $key, array $parts): self
+    private static function english(string $key, array $parts, int $seed): self
     {
-        $item = count($parts) === 4 && ctype_digit($parts[3]) ? EnglishBank::find($parts[1], $parts[2], (int) $parts[3]) : null;
+        $item = count($parts) === 4 && ctype_digit($parts[3]) ? EnglishBank::find($parts[1], $parts[2], (int) $parts[3], $seed) : null;
 
         if ($item === null) {
             throw new InvalidArgumentException("Mã câu hỏi không hợp lệ: {$key}");
         }
 
-        return new self($key, 'choice', $item['prompt'], $item['answer'], $item['hint'], $item['solution'], $item['choices']);
+        return new self($key, 'choice', self::blank($item['prompt']), $item['answer'], $item['hint'], $item['solution'], $item['choices'], ask: $item['ask']);
+    }
+
+    /**
+     * @param  list<string>  $parts
+     */
+    private static function topic(string $key, array $parts): self
+    {
+        $item = MathTopics::find(array_slice($parts, 1)) ?? throw new InvalidArgumentException("Mã câu hỏi không hợp lệ: {$key}");
+
+        return new self($key, $item['kind'], self::blank($item['prompt']), $item['answer'], $item['hint'], $item['solution'], $item['choices'], ask: $item['ask'], figure: $item['figure']);
     }
 
     /**
@@ -248,7 +243,7 @@ final readonly class Question
     private static function story(string $key, array $parts): self
     {
         $operation = $parts[2] ?? '';
-        $template = ctype_digit($parts[1] ?? '') ? (self::STORIES[$operation][(int) $parts[1]] ?? null) : null;
+        $template = ctype_digit($parts[1] ?? '') ? (WordProblems::TEMPLATES[$operation][(int) $parts[1]] ?? null) : null;
 
         if ($template === null) {
             throw new InvalidArgumentException("Mã câu hỏi không hợp lệ: {$key}");

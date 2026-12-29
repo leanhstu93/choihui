@@ -53,10 +53,10 @@ test('hints explain the step without the final answer', function (string $key, s
 
 test('a malformed key is rejected', function (string $key) {
     Question::fromKey($key);
-})->throws(InvalidArgumentException::class)->with(['', 'add:7', 'add:x:5', 'sub:5:7', 'div:7:2', 'div:7:0', 'clock:13:0', 'clock:3:20', 'word:9:add:1:2', 'word:0:pow:1:2', 'add:7:5:1', 'add:1001:1']);
+})->throws(InvalidArgumentException::class)->with(['', 'add:7', 'add:x:5', 'sub:5:7', 'div:7:2', 'div:7:0', 'clock:13:0', 'clock:3:20', 'word:99:add:1:2', 'word:0:pow:1:2', 'add:7:5:1', 'add:1001:1']);
 
 test('the browser never receives the answer, hint or solution', function () {
-    expect(array_keys(Question::fromKey('add:7:5')->toPublicArray()))->toBe(['kind', 'prompt', 'choices', 'story', 'clock']);
+    expect(array_keys(Question::fromKey('add:7:5')->toPublicArray()))->toBe(['kind', 'prompt', 'choices', 'story', 'clock', 'ask', 'figure']);
 });
 
 test('every clock question offers four different times including the right one', function () {
@@ -102,9 +102,9 @@ test('word problems use only the operations that are switched on', function (arr
         expect($question->key)->toMatch($pattern)->and($question->story)->not->toContain('{');
     }
 })->with([
-    'only word problems' => [[KidSkill::LoiVan], '/^word:\d:(add|sub):\d+:\d$/'],
-    'multiplication' => [[KidSkill::LoiVan, KidSkill::Nhan], '/^word:\d:mul:/'],
-    'division' => [[KidSkill::Chia, KidSkill::LoiVan], '/^word:\d:div:/'],
+    'only word problems' => [[KidSkill::LoiVan], '/^word:\d+:(add|sub):\d+:\d$/'],
+    'multiplication' => [[KidSkill::LoiVan, KidSkill::Nhan], '/^word:\d+:mul:/'],
+    'division' => [[KidSkill::Chia, KidSkill::LoiVan], '/^word:\d+:div:/'],
 ]);
 
 test('a lesson has ten different questions, at most three reviews, shared between the skills', function () {

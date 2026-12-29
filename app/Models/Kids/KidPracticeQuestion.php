@@ -51,6 +51,6 @@ class KidPracticeQuestion extends KidModel
 
     public function question(): Question
     {
-        return Question::fromKey($this->fact_key);
+        return Question::fromKey($this->fact_key, crc32($this->id));
     }
 }

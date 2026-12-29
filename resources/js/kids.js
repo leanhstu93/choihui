@@ -210,6 +210,28 @@ document.addEventListener('alpine:init', () => {
             return this.english && ! /[a-z]/i.test(this.question?.prompt ?? '');
         },
 
+        // Chỉ gồm số và dấu phép tính, như "37 + 25": chữ to và thêm "= ?".
+        isSum() {
+            return this.question?.kind === 'number' && /^[\d\s+−×:]+$/.test(this.question.prompt);
+        },
+
+        // Đề bằng câu chữ thì có nút đọc cho con nghe.
+        canReadPrompt() {
+            return this.canSpeak && ! this.english && ! this.question.story && ! this.question.clock && /\p{L}{2}/u.test(this.question.prompt) && /[?.…]$/.test(this.question.prompt) && this.question.prompt.length > 12;
+        },
+
+        promptSize() {
+            if (this.isPicture()) {
+                return 'text-9xl';
+            }
+
+            if (this.isSum()) {
+                return `whitespace-nowrap tabular-nums ${this.question.prompt.length > 9 ? 'text-3xl sm:text-5xl' : 'text-5xl sm:text-6xl'}`;
+            }
+
+            return this.question.figure || this.question.prompt.length > 45 ? 'text-[28px] leading-snug' : 'text-4xl leading-snug';
+        },
+
         // Đang hỏi thì đọc từ trong đề; trả lời xong thì đọc từ trong lời giải "cat = con mèo".
         englishWord() {
             return this.feedback ? this.solution.split(' = ')[0] : this.question.prompt;
@@ -583,9 +605,13 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 
-    window.Alpine.data('kidStory', (pages) => ({
+    window.Alpine.data('kidStory', (pages, quiz = []) => ({
         pages,
+        quiz,
+        // Trang truyện, rồi tới các câu đọc hiểu, cuối cùng là chọn cảm nhận.
         page: 0,
+        steps: pages.length + quiz.length,
+        picks: quiz.map(() => []),
         canSpeak: false,
 
         init() {
@@ -598,7 +624,7 @@ document.addEventListener('alpine:init', () => {
 
         next() {
             window.speechSynthesis?.cancel();
-            this.page = Math.min(this.page + 1, this.pages.length);
+            this.page = Math.min(this.page + 1, this.steps);
         },
 
         back() {
@@ -607,7 +633,25 @@ document.addEventListener('alpine:init', () => {
         },
 
         read() {
-            say(this.pages[this.page][1]);
+            say(this.question ? `${this.question.question} ${this.question.choices.join('. ')}` : this.pages[this.page][1]);
+        },
+
+        get question() {
+            return this.quiz[this.page - this.pages.length] ?? null;
+        },
+
+        tried() {
+            return this.picks[this.page - this.pages.length] ?? [];
+        },
+
+        solved() {
+            return this.question !== null && this.tried().includes(this.question.answer);
+        },
+
+        pick(index) {
+            if (! this.solved() && ! this.tried().includes(index)) {
+                this.tried().push(index);
+            }
         },
     }));
 

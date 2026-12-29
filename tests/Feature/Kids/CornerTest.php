@@ -150,3 +150,31 @@ test('the weekly report mentions books and drawings', function () {
 
     expect($report['books'])->toBe(['Dế Mèn'])->and($report['drawings'])->toBe(1);
 });
+
+test('parents see examples of every maths, Vietnamese and English skill', function (KidSkill $skill) {
+    $preview = Livewire::test(KidSkillsPage::class, ['kidProfile' => $this->kid])->call('togglePreview', $skill->value)->assertOk()->viewData('preview');
+
+    expect(count($preview))->toBeGreaterThanOrEqual(12)->and($preview)->each->not->toBeEmpty();
+})->with(KidSkill::cases());
+
+test('a kid practises a lesson of the new maths topics', function () {
+    $this->kid->skills()->update(['enabled' => false]);
+    foreach ([KidSkill::HinhHoc, KidSkill::Lich, KidSkill::TienViet] as $skill) {
+        $this->kid->skills()->updateOrCreate(['skill' => $skill], ['enabled' => true]);
+    }
+
+    $this->withCookies($this->cookies)->get('/be/hoc/toan')->assertOk()->assertSee('Học Toán');
+    $session = $this->kid->practiceSessions()->sole();
+
+    foreach ($session->questions as $row) {
+        $this->withCookies($this->cookies)->postJson(route('kids.play.answer', $session), ['position' => $row->position, 'attempt' => 1, 'answer' => $row->question()->answer])
+            ->assertOk()->assertJson(['status' => 'correct']);
+    }
+
+    expect($session->fresh()->first_try_correct)->toBe(10);
+});
+
+test('every story opens with its reading questions, and the shelf groups them by topic', function () {
+    $this->withCookies($this->cookies)->get(route('kids.play.shelf'))->assertOk()->assertSee(['Khám phá', 'Bài học hay', 'Giọt Nước đi du lịch']);
+    $this->get(route('kids.play.story', 'giot_nuoc'))->assertOk()->assertSee('Con nhớ truyện không?');
+});

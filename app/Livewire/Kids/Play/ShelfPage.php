@@ -43,7 +43,7 @@ class ShelfPage extends KidPage
         $books = $this->kid()->books()->orderByRaw('read_on is not null')->latest('read_on')->latest('id')->get();
 
         return view('livewire.kids.play.shelf-page', [
-            'stories' => StoryShelf::STORIES,
+            'topics' => collect(StoryShelf::STORIES)->groupBy('topic', preserveKeys: true),
             'readStories' => $books->whereNotNull('story_key')->keyBy('story_key'),
             'books' => $books->whereNull('story_key'),
             'readCount' => $books->whereNotNull('read_on')->count(),

@@ -47,7 +47,7 @@ final class YearCalendar
      */
     private function cachedYear(int $year): array
     {
-        return Cache::remember("calendar:year:v3:{$year}", now()->addDays(30), function () use ($year): array {
+        return Cache::remember("calendar:year:v4:{$year}", now()->addDays(30), function () use ($year): array {
             $months = [];
             $yearNames = [];
 

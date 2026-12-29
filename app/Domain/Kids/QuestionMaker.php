@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Kids;
 
 use App\Enums\Kids\KidSkill;
+use App\Enums\Kids\KidSubject;
 use Random\Randomizer;
 
 /**
@@ -29,8 +30,11 @@ final readonly class QuestionMaker
             KidSkill::SoSanh => $this->comparison(),
             KidSkill::DongHo => 'clock:'.$this->random->getInt(1, 12).':'.([0, 15, 30][$this->random->getInt(0, 2)]),
             KidSkill::LoiVan => $this->story($enabled),
-            KidSkill::AmLN, KidSkill::AmChTr, KidSkill::AmSX, KidSkill::HoiNga, KidSkill::DienTu => "tv:{$skill->value}:".$this->random->getInt(0, count(VietnameseBank::ITEMS[$skill->value]) - 1),
-            KidSkill::ConVat, KidSkill::MauSo, KidSkill::DoAn, KidSkill::DoVat, KidSkill::GiaDinh => "en:{$skill->value}:".EnglishBank::DIRECTIONS[$this->random->getInt(0, 1)].':'.$this->random->getInt(0, count(EnglishBank::WORDS[$skill->value]) - 1),
+            KidSkill::MauCau => 'en:en_mau_cau:cau:'.$this->random->getInt(0, count(EnglishBank::SENTENCES) - 1),
+            KidSkill::CauTaoSo, KidSkill::DaySo, KidSkill::TimSo, KidSkill::HaiPhep, KidSkill::DoLuong, KidSkill::TienViet, KidSkill::Lich, KidSkill::HinhHoc => MathTopics::make($skill, $this->random, in_array(KidSkill::CongTru100, $enabled, true)),
+            default => $skill->subject() === KidSubject::TiengViet
+                ? "tv:{$skill->value}:".$this->random->getInt(0, count(VietnameseBank::ITEMS[$skill->value]) - 1)
+                : "en:{$skill->value}:".EnglishBank::DIRECTIONS[$this->random->getInt(0, 1)].':'.$this->random->getInt(0, count(EnglishBank::WORDS[$skill->value]) - 1),
         });
     }
 
@@ -134,7 +138,7 @@ final readonly class QuestionMaker
             'div' => $this->division(2),
             default => $this->within20(),
         };
-        $stories = Question::STORIES[explode(':', $calculation)[0]];
+        $stories = WordProblems::TEMPLATES[explode(':', $calculation)[0]];
 
         return 'word:'.$this->random->getInt(0, count($stories) - 1).":{$calculation}";
     }

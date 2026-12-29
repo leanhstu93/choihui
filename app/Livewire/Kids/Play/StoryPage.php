@@ -12,6 +12,7 @@ use Illuminate\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
+use Random\Randomizer;
 
 /**
  * Đọc một truyện, từng trang một (document/11-goc-cua-con.md mục 11).
@@ -44,6 +45,10 @@ class StoryPage extends KidPage
     {
         $this->kid();
 
-        return view('livewire.kids.play.story-page', ['story' => StoryShelf::find($this->storyKey), 'feelings' => KidBook::FEELINGS]);
+        return view('livewire.kids.play.story-page', [
+            'story' => StoryShelf::find($this->storyKey),
+            'quiz' => StoryShelf::quiz($this->storyKey, new Randomizer),
+            'feelings' => KidBook::FEELINGS,
+        ]);
     }
 }

@@ -47,12 +47,16 @@
                 </template>
 
                 <template x-if="! question.story && ! question.clock">
-                    <p class="font-bold" x-bind:class="isPicture() ? 'text-9xl' : question.kind === 'choice' ? 'text-4xl leading-snug' : 'whitespace-nowrap text-5xl tabular-nums sm:text-6xl'"><span x-text="question.prompt"></span><span x-show="question.kind === 'number'"> = ?</span></p>
+                    <div class="flex w-full flex-col items-center gap-4">
+                        <p x-show="question.ask" class="text-xl font-semibold text-slate-700" x-text="question.ask"></p>
+                        <div x-show="question.figure" x-html="question.figure" role="img" aria-label="Hình kèm câu hỏi" class="w-full max-w-sm [&_svg]:mx-auto [&_svg]:h-auto [&_svg]:max-h-72 [&_svg]:max-w-full"></div>
+                        <p class="font-bold" x-bind:class="promptSize()"><span x-text="question.prompt"></span><span x-show="isSum()"> = ?</span></p>
+                        <button type="button" x-show="canReadPrompt()" x-on:click="speak(question.prompt)" class="inline-flex h-14 items-center gap-2 rounded-2xl bg-sky-100 px-5 text-lg font-semibold text-sky-900">🔊 Đọc đề</button>
+                    </div>
                 </template>
 
                 <template x-if="english">
                     <div class="flex flex-col items-center gap-3">
-                        <p class="text-xl font-semibold text-slate-700" x-text="isPicture() ? 'Từ nào chỉ hình này?' : 'Từ này nghĩa là gì?'"></p>
                         <button type="button" x-show="canSpeakEnglish && (feedback || ! isPicture())" x-on:click="speak(englishWord(), 'en')" class="inline-flex h-14 items-center gap-2 rounded-2xl bg-sky-100 px-5 text-lg font-semibold text-sky-900">🔊 Nghe đọc</button>
                     </div>
                 </template>
@@ -81,7 +85,7 @@
                 <template x-if="feedback === 'reveal'">
                     <div class="w-full rounded-2xl bg-sky-100 p-4 text-sky-950" role="status">
                         <p class="text-xl font-semibold"><span aria-hidden="true">📘</span> Mình cùng xem cách giải nhé</p>
-                        <p class="mt-1 text-3xl font-bold" x-text="solution"></p>
+                        <p class="mt-1 font-bold" x-bind:class="solution.length > 40 ? 'text-2xl' : 'text-3xl'" x-text="solution"></p>
                         <p class="mt-1 text-lg">Câu này sẽ quay lại để con ôn sau.</p>
                     </div>
                 </template>

@@ -32,6 +32,12 @@ final class VietnamHolidays
         [20, 10, 'Phụ nữ Việt Nam', '🌷', false, 'Kỷ niệm ngày thành lập Hội Liên hiệp Phụ nữ Việt Nam năm 1930, dịp tặng hoa cho phái nữ.'],
         [20, 11, 'Nhà giáo Việt Nam', '📚', false, 'Dịp tri ân thầy cô, học trò cũ về thăm trường.'],
         [22, 12, 'Quân đội Nhân dân Việt Nam', '🎖️', false, 'Kỷ niệm ngày thành lập Quân đội Nhân dân Việt Nam năm 1944.'],
+        [27, 2, 'Thầy thuốc Việt Nam', '🩺', false, 'Dịp cảm ơn các y bác sĩ, nhớ lời dạy "Lương y phải như từ mẫu".'],
+        [26, 3, 'Thành lập Đoàn TNCS Hồ Chí Minh', '💙', false, 'Kỷ niệm ngày thành lập Đoàn Thanh niên Cộng sản Hồ Chí Minh năm 1931. Nhiều trường tổ chức hội trại, văn nghệ.'],
+        [7, 5, 'Chiến thắng Điện Biên Phủ', '🏔️', false, 'Kỷ niệm chiến thắng Điện Biên Phủ năm 1954.'],
+        [21, 6, 'Báo chí Cách mạng Việt Nam', '📰', false, 'Ngày báo Thanh Niên ra số đầu tiên năm 1925, dịp chúc mừng những người làm báo.'],
+        [10, 10, 'Giải phóng Thủ đô', '🏛️', false, 'Kỷ niệm ngày bộ đội về tiếp quản Hà Nội năm 1954.'],
+        [13, 10, 'Doanh nhân Việt Nam', '💼', false, 'Ngày tôn vinh giới doanh nhân Việt Nam.'],
         [25, 12, 'Giáng sinh', '🎄', false, 'Lễ Noel. Đêm 24/12 phố xá trang trí đèn, nhiều nhà thờ có lễ đêm.'],
     ];
 

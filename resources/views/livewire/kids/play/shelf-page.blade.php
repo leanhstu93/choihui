@@ -5,6 +5,8 @@
 
     <section>
         <h2 class="text-2xl font-bold text-sky-900">Truyện ngắn</h2>
+        @foreach ($topics as $topic => $stories)
+        <h3 class="mt-5 text-xl font-bold text-sky-900">{{ $topic }}</h3>
         <ul class="mt-3 grid grid-cols-2 gap-4 md:grid-cols-3">
             @foreach ($stories as $key => $story)
                 @php $read = $readStories->get($key); @endphp
@@ -15,6 +17,7 @@
                 </a></li>
             @endforeach
         </ul>
+        @endforeach
     </section>
 
     <section class="rounded-3xl bg-white p-5 shadow-sm">
